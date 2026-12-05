@@ -4,22 +4,22 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const source = join(root, 'build', 'icon.svg')
+const source = join(root, 'build', 'logo-source.png')
 
 mkdirSync(join(root, 'build'), { recursive: true })
 
 for (const size of [1024, 512, 256, 128, 64, 32, 16]) {
   const target = size === 1024 ? join(root, 'build', 'icon.png') : join(root, 'build', 'icons', `${size}x${size}.png`)
   mkdirSync(dirname(target), { recursive: true })
-  await sharp(source, { density: 384 }).resize(size, size).png().toFile(target)
-  console.log(`icon ${size}x${size} -> ${target.replace(root + '\\', '').replace(root + '/', '')}`)
+  await sharp(source).resize(size, size).png().toFile(target)
+  console.log(`icon ${size}x${size} -> ${target.replace(root + '\\\\', '').replace(root + '/', '')}`)
 }
 
 // Windows installer + app icon: ICO container with PNG frames.
 const icoFrames = [256, 128, 64, 48, 32, 16]
 const icoBuffers = []
 for (const size of icoFrames) {
-  const buffer = await sharp(source, { density: 384 }).resize(size, size).png().toBuffer()
+  const buffer = await sharp(source).resize(size, size).png().toBuffer()
   icoBuffers.push({ size, buffer })
 }
 const header = Buffer.alloc(6 + icoBuffers.length * 16)
