@@ -7,27 +7,29 @@
     <meta name="description" content="Download FindThem for Windows or macOS. Find real business leads from OpenStreetMap, score them, organize them and export them." />
     <style>
       :root {
-        --navy-900: #070b16;
-        --navy-800: #0b1220;
-        --navy-700: #111a2e;
-        --line: rgba(255, 255, 255, 0.09);
-        --text: #e8eefb;
-        --muted: #97a5c0;
-        --blue: #3b82f6;
-        --violet: #8b5cf6;
+        --charcoal-900: #0a0906;
+        --charcoal-800: #14120a;
+        --charcoal-700: #1f1c12;
+        --line: rgba(212, 168, 67, 0.12);
+        --text: #f0ead6;
+        --muted: #b8a88a;
+        --gold: #d4a843;
+        --gold-bright: #f0c040;
+        --gold-dim: #a07828;
+        --charcoal: #1a1a1a;
         --green: #34d399;
         color-scheme: dark;
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; }
       body {
-        background: radial-gradient(120% 90% at 15% -10%, #16224a 0%, #0a1020 45%, #070b16 100%);
+        background: radial-gradient(120% 90% at 15% -10%, #2a2210 0%, #14120a 45%, #0a0906 100%);
         color: var(--text);
         font-family: "Segoe UI", -apple-system, Inter, system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
         line-height: 1.55;
       }
-      a { color: #9dbcff; }
+      a { color: #e8c96a; }
       .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
       header.nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
       .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
@@ -42,23 +44,23 @@
       .hero { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 48px; align-items: center; padding: 44px 0 18px; }
       .eyebrow {
         display: inline-flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: 0.7px;
-        text-transform: uppercase; color: #c7d6ff; background: rgba(59, 130, 246, 0.14);
-        border: 1px solid rgba(59, 130, 246, 0.32); padding: 6px 12px; border-radius: 999px;
+        text-transform: uppercase;         color: #f0c040; background: rgba(212, 168, 67, 0.14);
+        border: 1px solid rgba(212, 168, 67, 0.32); padding: 6px 12px; border-radius: 999px;
       }
       h1 { font-size: 46px; line-height: 1.08; letter-spacing: -1.4px; margin: 20px 0 16px; }
-      h1 .grad { background: linear-gradient(100deg, #7aa7ff, #b18cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-      .lede { font-size: 16.5px; color: #b7c4dc; max-width: 560px; }
+      h1 .grad { background: linear-gradient(100deg, #f0c040, #d4a843); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .lede { font-size: 16.5px; color: #d4c4a0; max-width: 560px; }
 
       .downloads { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 28px 0 14px; max-width: 600px; }
       .btn-dl {
         display: flex; align-items: center; gap: 14px; text-decoration: none; color: #fff;
         padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.14);
-        background: linear-gradient(135deg, #3b82f6, #6366f1);
-        box-shadow: 0 18px 40px rgba(59, 130, 246, 0.32);
+        background: linear-gradient(135deg, #d4a843, #a07828);
+        box-shadow: 0 18px 40px rgba(212, 168, 67, 0.32);
         transition: transform 0.15s ease, box-shadow 0.15s ease;
       }
-      .btn-dl:hover { transform: translateY(-2px); box-shadow: 0 22px 46px rgba(59, 130, 246, 0.42); }
-      .btn-dl.alt { background: linear-gradient(135deg, #1f2937, #111827); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35); }
+      .btn-dl:hover { transform: translateY(-2px); box-shadow: 0 22px 46px rgba(212, 168, 67, 0.42); }
+      .btn-dl.alt { background: linear-gradient(135deg, #2a2210, #1a1a1a); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35); border-color: rgba(212, 168, 67, 0.3); }
       .btn-dl b { display: block; font-size: 15.5px; letter-spacing: -0.2px; }
       .btn-dl span { display: block; font-size: 11.5px; opacity: 0.82; }
       .btn-dl.disabled { opacity: 0.55; cursor: not-allowed; filter: grayscale(0.4); }
@@ -69,8 +71,8 @@
       .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); display: inline-block; margin-right: 7px; }
 
       .shot-card {
-        border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
-        background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.015));
+        border: 1px solid rgba(212, 168, 67, 0.15); border-radius: 18px; overflow: hidden;
+        background: linear-gradient(180deg, rgba(212,168,67,0.06), rgba(255,255,255,0.015));
         box-shadow: 0 40px 90px rgba(0, 0, 0, 0.45);
       }
       .shot-card .bar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
@@ -81,25 +83,25 @@
       h2 { font-size: 26px; letter-spacing: -0.6px; margin: 0 0 8px; }
       .sub { color: var(--muted); margin: 0 0 26px; font-size: 14.5px; }
       .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-      .card { background: rgba(255, 255, 255, 0.035); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+      .card { background: rgba(212, 168, 67, 0.04); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
       .card h3 { margin: 0 0 6px; font-size: 15px; letter-spacing: -0.2px; }
       .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
       .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-      .shots figure { margin: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #0b1220; }
+      .shots figure { margin: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #14120a; }
       .shots img { display: block; width: 100%; height: auto; }
       .shots figcaption { font-size: 12px; color: var(--muted); padding: 9px 12px; border-top: 1px solid var(--line); }
       .steps { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
-      .step { border: 1px solid var(--line); border-radius: 14px; padding: 18px; background: rgba(255,255,255,0.03); }
+      .step { border: 1px solid var(--line); border-radius: 14px; padding: 18px; background: rgba(212, 168, 67, 0.03); }
       .step h3 { margin: 0 0 10px; font-size: 15px; }
       .step ol { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; }
       .step li { margin-bottom: 6px; }
       .req { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
       .req ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; }
       .req li { margin-bottom: 5px; }
-      code { background: rgba(255,255,255,0.08); padding: 1px 6px; border-radius: 6px; font-size: 12px; }
-      footer { padding: 34px 0 48px; color: #6d7c99; font-size: 12px; border-top: 1px solid var(--line); margin-top: 40px; }
+      code { background: rgba(212, 168, 67, 0.12); padding: 1px 6px; border-radius: 6px; font-size: 12px; }
+      footer { padding: 34px 0 48px; color: #8a7a5a; font-size: 12px; border-top: 1px solid var(--line); margin-top: 40px; }
       .note { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
-      .badge { display: inline-block; font-size: 11px; letter-spacing: 0.4px; text-transform: uppercase; color: #fde68a; border: 1px solid rgba(253, 230, 138, 0.4); background: rgba(253, 230, 138, 0.1); border-radius: 999px; padding: 3px 9px; }
+      .badge { display: inline-block; font-size: 11px; letter-spacing: 0.4px; text-transform: uppercase; color: #f0c040; border: 1px solid rgba(240, 192, 64, 0.4); background: rgba(240, 192, 64, 0.1); border-radius: 999px; padding: 3px 9px; }
       @media (max-width: 900px) {
         .hero { grid-template-columns: 1fr; gap: 26px; }
         .grid-3, .shots, .steps, .req { grid-template-columns: 1fr; }
