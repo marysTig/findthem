@@ -8,3 +8,5 @@ artifacts/
 site/downloads/*.exe
 site/downloads/*.dmg
 site/downloads/*.zip
+site-dist/
+.secrets/

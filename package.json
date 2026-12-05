@@ -22,7 +22,9 @@
     "pack:dir": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win nsis",
     "build:mac": "npm run build && electron-builder --mac dmg",
-    "download-page": "bun run scripts/serve-downloads.js"
+    "download-page": "bun run scripts/serve-downloads.js",
+    "site:build": "node scripts/build-site-dist.mjs",
+    "site:upload": "bun run scripts/upload-installer.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.3.9",

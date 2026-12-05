@@ -112,3 +112,23 @@ PORT=4180 bun run scripts/serve-downloads.js   # http://127.0.0.1:4180
 
 The page checks each installer with a `HEAD` request and shows the real file size; a platform
 whose installer has not been built is disabled and labelled instead of linking to a placeholder.
+
+## Hosting the download page on Freebuff Sites
+
+The page in `site/` is hosted as a Freebuff Site (`site.deploy.json`), with the
+Windows installer stored in the site's R2 bucket instead of as a static asset:
+the installer is 118.6 MB and static assets are limited to 25 MB per file.
+
+- `site-worker/worker.js` serves everything from the static assets, streams
+  `/downloads/FindThem-Setup-1.0.0.exe` from the `FILES` (R2) binding with HTTP
+  `Range` support (resumable downloads, 206 responses), and exposes multipart
+  upload endpoints under `/__upload/*` guarded by the `UPLOAD_TOKEN` secret.
+- `node scripts/build-site-dist.mjs` builds `site-dist/` (page, screenshots,
+  checksums; binaries excluded) and refuses any file above 25 MB.
+- `SITE_URL=... UPLOAD_TOKEN=... bun run scripts/upload-installer.mjs` uploads
+  `release/FindThem-Setup-1.0.0.exe` in 16 MB parts, then verifies the served
+  `Content-Length` matches the local file.
+
+Site: https://findthem-op491b-preview.freebuff.site (preview environment).
+Production has its own bucket, so publishing it requires a second upload with
+`UPLOAD_TOKEN` and `SITE_URL` pointing at the production origin.
