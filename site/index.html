@@ -31,11 +31,8 @@
       .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
       header.nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
       .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
-      .mark {
-        width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
-        background: linear-gradient(140deg, #3b82f6, #6366f1 55%, #8b5cf6);
-        box-shadow: 0 10px 26px rgba(59, 130, 246, 0.35);
-      }
+      .mark { display: inline-flex; align-items: center; }
+      .mark img { height: 48px; width: auto; border-radius: 10px; }
       .brand strong { font-size: 19px; letter-spacing: -0.3px; }
       .brand small { display: block; font-size: 11px; color: var(--muted); letter-spacing: 0.4px; text-transform: uppercase; }
       .nav-links { display: flex; gap: 22px; font-size: 13.5px; }
@@ -116,7 +113,7 @@
       <header class="nav">
         <a class="brand" href="#top">
           <span class="mark">
-            <img src="logo.png" width="36" height="36" alt="FindThem logo" style="border-radius:8px" />
+            <img src="logo.png" alt="FindThem logo" />
           </span>
           <span><strong>FindThem</strong><small>Desktop prospecting</small></span>
         </a>
