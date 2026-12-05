@@ -129,6 +129,6 @@ the installer is 118.6 MB and static assets are limited to 25 MB per file.
   `release/FindThem-Setup-1.0.0.exe` in 16 MB parts, then verifies the served
   `Content-Length` matches the local file.
 
-Site: https://findthem-op491b-preview.freebuff.site (preview environment).
+Site: https://findthem.freebuff.site/ (production environment).
 Production has its own bucket, so publishing it requires a second upload with
 `UPLOAD_TOKEN` and `SITE_URL` pointing at the production origin.
