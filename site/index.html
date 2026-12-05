@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Download FindThem — desktop B2B prospecting</title>
+    <meta name="description" content="Download FindThem for Windows or macOS. Find real business leads from OpenStreetMap, score them, organize them and export them." />
+    <style>
+      :root {
+        --navy-900: #070b16;
+        --navy-800: #0b1220;
+        --navy-700: #111a2e;
+        --line: rgba(255, 255, 255, 0.09);
+        --text: #e8eefb;
+        --muted: #97a5c0;
+        --blue: #3b82f6;
+        --violet: #8b5cf6;
+        --green: #34d399;
+        color-scheme: dark;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: radial-gradient(120% 90% at 15% -10%, #16224a 0%, #0a1020 45%, #070b16 100%);
+        color: var(--text);
+        font-family: "Segoe UI", -apple-system, Inter, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.55;
+      }
+      a { color: #9dbcff; }
+      .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+      header.nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+      .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
+      .mark {
+        width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+        background: linear-gradient(140deg, #3b82f6, #6366f1 55%, #8b5cf6);
+        box-shadow: 0 10px 26px rgba(59, 130, 246, 0.35);
+      }
+      .brand strong { font-size: 19px; letter-spacing: -0.3px; }
+      .brand small { display: block; font-size: 11px; color: var(--muted); letter-spacing: 0.4px; text-transform: uppercase; }
+      .nav-links { display: flex; gap: 22px; font-size: 13.5px; }
+      .nav-links a { color: var(--muted); text-decoration: none; }
+      .nav-links a:hover { color: var(--text); }
+
+      .hero { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 48px; align-items: center; padding: 44px 0 18px; }
+      .eyebrow {
+        display: inline-flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: 0.7px;
+        text-transform: uppercase; color: #c7d6ff; background: rgba(59, 130, 246, 0.14);
+        border: 1px solid rgba(59, 130, 246, 0.32); padding: 6px 12px; border-radius: 999px;
+      }
+      h1 { font-size: 46px; line-height: 1.08; letter-spacing: -1.4px; margin: 20px 0 16px; }
+      h1 .grad { background: linear-gradient(100deg, #7aa7ff, #b18cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .lede { font-size: 16.5px; color: #b7c4dc; max-width: 560px; }
+
+      .downloads { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 28px 0 14px; max-width: 600px; }
+      .btn-dl {
+        display: flex; align-items: center; gap: 14px; text-decoration: none; color: #fff;
+        padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.14);
+        background: linear-gradient(135deg, #3b82f6, #6366f1);
+        box-shadow: 0 18px 40px rgba(59, 130, 246, 0.32);
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+      }
+      .btn-dl:hover { transform: translateY(-2px); box-shadow: 0 22px 46px rgba(59, 130, 246, 0.42); }
+      .btn-dl.alt { background: linear-gradient(135deg, #1f2937, #111827); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35); }
+      .btn-dl b { display: block; font-size: 15.5px; letter-spacing: -0.2px; }
+      .btn-dl span { display: block; font-size: 11.5px; opacity: 0.82; }
+      .btn-dl.disabled { opacity: 0.55; cursor: not-allowed; filter: grayscale(0.4); }
+      .btn-dl svg { flex: 0 0 auto; }
+
+      .meta { display: flex; flex-wrap: wrap; gap: 10px 22px; font-size: 12.5px; color: var(--muted); }
+      .meta b { color: #dbe6fb; font-weight: 600; }
+      .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); display: inline-block; margin-right: 7px; }
+
+      .shot-card {
+        border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+        background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.015));
+        box-shadow: 0 40px 90px rgba(0, 0, 0, 0.45);
+      }
+      .shot-card .bar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+      .shot-card .bar i { width: 10px; height: 10px; border-radius: 50%; background: #334155; display: block; }
+      .shot-card img { display: block; width: 100%; height: auto; }
+
+      section { padding: 56px 0; border-top: 1px solid var(--line); margin-top: 34px; }
+      h2 { font-size: 26px; letter-spacing: -0.6px; margin: 0 0 8px; }
+      .sub { color: var(--muted); margin: 0 0 26px; font-size: 14.5px; }
+      .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .card { background: rgba(255, 255, 255, 0.035); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+      .card h3 { margin: 0 0 6px; font-size: 15px; letter-spacing: -0.2px; }
+      .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+      .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .shots figure { margin: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #0b1220; }
+      .shots img { display: block; width: 100%; height: auto; }
+      .shots figcaption { font-size: 12px; color: var(--muted); padding: 9px 12px; border-top: 1px solid var(--line); }
+      .steps { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+      .step { border: 1px solid var(--line); border-radius: 14px; padding: 18px; background: rgba(255,255,255,0.03); }
+      .step h3 { margin: 0 0 10px; font-size: 15px; }
+      .step ol { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; }
+      .step li { margin-bottom: 6px; }
+      .req { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+      .req ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; }
+      .req li { margin-bottom: 5px; }
+      code { background: rgba(255,255,255,0.08); padding: 1px 6px; border-radius: 6px; font-size: 12px; }
+      footer { padding: 34px 0 48px; color: #6d7c99; font-size: 12px; border-top: 1px solid var(--line); margin-top: 40px; }
+      .note { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
+      .badge { display: inline-block; font-size: 11px; letter-spacing: 0.4px; text-transform: uppercase; color: #fde68a; border: 1px solid rgba(253, 230, 138, 0.4); background: rgba(253, 230, 138, 0.1); border-radius: 999px; padding: 3px 9px; }
+      @media (max-width: 900px) {
+        .hero { grid-template-columns: 1fr; gap: 26px; }
+        .grid-3, .shots, .steps, .req { grid-template-columns: 1fr; }
+        h1 { font-size: 34px; }
+        .downloads { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="nav">
+        <a class="brand" href="#top">
+          <span class="mark">
+            <svg width="22" height="22" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+              <circle cx="17" cy="16" r="8.5" stroke="#fff" stroke-width="2.8" />
+              <path d="M23.4 22.6 30 29.2" stroke="#fff" stroke-width="3" stroke-linecap="round" />
+              <circle cx="17" cy="16" r="3.1" fill="#fff" />
+            </svg>
+          </span>
+          <span><strong>FindThem</strong><small>Desktop prospecting</small></span>
+        </a>
+        <nav class="nav-links">
+          <a href="#screens">Screenshots</a>
+          <a href="#install">Install</a>
+          <a href="#requirements">Requirements</a>
+        </nav>
+      </header>
+
+      <main id="top">
+        <div class="hero">
+          <div>
+            <span class="eyebrow"><span class="dot"></span> Version <b id="version">1.0.0</b> · desktop edition</span>
+            <h1>Find your next customers, <span class="grad">right from your desktop.</span></h1>
+            <p class="lede">
+              FindThem is a native desktop application for B2B prospecting. Search real businesses by country and
+              category, qualify every lead with a transparent score, keep your pipeline in lists, and export to CSV or
+              Excel — all from an app installed on your computer, not a browser tab.
+            </p>
+
+            <div class="downloads">
+              <a class="btn-dl" id="dl-win" href="downloads/FindThem-Setup-1.0.0.exe" download>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M3 5.6 10.2 4.5v7H3V5.6ZM11.4 4.3 21 3v8.5h-9.6V4.3ZM3 12.6h7.2v7L3 18.4v-5.8ZM11.4 12.6H21V21l-9.6-1.3v-7.1Z" fill="currentColor" />
+                </svg>
+                <span><b>Download for Windows</b><span id="win-meta">Windows 10 / 11 · 64-bit installer</span></span>
+              </a>
+              <a class="btn-dl alt" id="dl-mac" href="downloads/FindThem-1.0.0-arm64.dmg" download>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M16.4 12.7c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-3-.8-1.5 0-2.9.9-3.7 2.3-1.6 2.8-.4 6.9 1.1 9.1.8 1.1 1.7 2.3 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.2 0 2.1-1.1 2.9-2.2.9-1.3 1.3-2.5 1.3-2.6-.1 0-2.8-1.1-2.8-3.8ZM14.3 5.6c.6-.8 1.1-1.9 1-3-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2-.5 2.7-1.3Z" />
+                </svg>
+                <span><b>Download for macOS</b><span id="mac-meta">Apple silicon · .dmg</span></span>
+              </a>
+            </div>
+            <p class="note" id="mac-note" hidden></p>
+
+            <div class="meta">
+              <span><span class="dot"></span><b id="win-size">—</b> Windows installer</span>
+              <span><a href="downloads/SHA256SUMS.txt" download>SHA-256 checksums</a></span>
+              <span>Code-signing ready · automatic updates</span>
+            </div>
+          </div>
+
+          <div class="shot-card">
+            <div class="bar"><i></i><i></i><i></i></div>
+            <img src="screenshots/desktop-dashboard.png" alt="FindThem dashboard showing discovery statistics and recent searches" />
+          </div>
+        </div>
+
+        <section id="screens">
+          <h2>Built like a desktop tool, not a web page</h2>
+          <p class="sub">Native window chrome, keyboard shortcuts, instant local navigation and a session that survives restarts.</p>
+          <div class="shots">
+            <figure><img src="screenshots/desktop-login.png" alt="FindThem sign-in window" /><figcaption>Secure sign-in with a session kept in the OS keychain</figcaption></figure>
+            <figure><img src="screenshots/desktop-search.png" alt="Lead discovery form with country, city and category filters" /><figcaption>Country, region, city and category search against live business data</figcaption></figure>
+            <figure><img src="screenshots/desktop-leads.png" alt="Saved prospects table with lead scores" /><figcaption>Saved prospects, statuses, lists and exports</figcaption></figure>
+            <figure><img src="screenshots/desktop-dashboard.png" alt="FindThem dashboard" /><figcaption>Dashboard with credits, discovery stats and recent activity</figcaption></figure>
+          </div>
+        </section>
+
+        <section>
+          <h2>What you can do in the app</h2>
+          <p class="sub">The full prospecting workflow, in one installed application.</p>
+          <div class="grid-3">
+            <div class="card"><h3>Live business search</h3><p>Query by country, region, city and category. Results come from real OpenStreetMap business records, never invented rows.</p></div>
+            <div class="card"><h3>Explainable lead scores</h3><p>Every lead gets a 0–100 score built from verifiable signals: phone, email, website, completeness and source.</p></div>
+            <div class="card"><h3>Pipeline tracking</h3><p>Save prospects, group them into lists, add notes and move them through new → contacted → interested → converted.</p></div>
+            <div class="card"><h3>CSV &amp; Excel export</h3><p>Export any selection or list with a licence column, so you always know where each record came from.</p></div>
+            <div class="card"><h3>Account synced online</h3><p>Your account, credits, saved leads and lists live on your FindThem server, so a second computer sees the same data.</p></div>
+            <div class="card"><h3>Secure by design</h3><p>API keys stay on the server. The app never stores credentials in plain text and talks to your backend over HTTPS.</p></div>
+          </div>
+        </section>
+
+        <section id="install">
+          <h2>Installation</h2>
+          <p class="sub">Two minutes, no browser involved.</p>
+          <div class="steps">
+            <div class="step">
+              <h3>Windows 10 / 11</h3>
+              <ol>
+                <li>Click <b>Download for Windows</b> and run <code>FindThem-Setup-1.0.0.exe</code>.</li>
+                <li>This build is not code-signed yet, so SmartScreen may show <b>Unknown publisher</b>: choose <b>More info → Run anyway</b>. Signed installers come from the release workflow.</li>
+                <li>Pick an install folder, then launch <b>FindThem</b> from the Start menu or desktop shortcut.</li>
+                <li>Uninstall any time from <b>Settings → Apps → FindThem</b>.</li>
+              </ol>
+            </div>
+            <div class="step">
+              <h3>macOS 11+</h3>
+              <ol>
+                <li>Click <b>Download for macOS</b> and open the <code>.dmg</code>.</li>
+                <li>Drag <b>FindThem</b> onto the Applications folder shortcut.</li>
+                <li>Open it from Launchpad. Signed and notarized builds launch without a Gatekeeper prompt.</li>
+                <li>Remove it by moving the app from Applications to the Bin.</li>
+              </ol>
+            </div>
+          </div>
+        </section>
+
+        <section id="requirements">
+          <h2>System requirements</h2>
+          <div class="req">
+            <div class="card">
+              <h3>Windows</h3>
+              <ul>
+                <li>Windows 10 (1809+) or Windows 11, 64-bit</li>
+                <li>Dual-core CPU, 4&nbsp;GB RAM, 400&nbsp;MB free disk</li>
+                <li>Internet connection to reach your FindThem server</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3>macOS</h3>
+              <ul>
+                <li>macOS 11 Big Sur or newer</li>
+                <li>Apple silicon or Intel (separate builds)</li>
+                <li>4&nbsp;GB RAM, 400&nbsp;MB free disk, internet connection</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <div>FindThem Desktop · business data © OpenStreetMap contributors (ODbL 1.0). Demo records are always labelled.</div>
+        <div style="margin-top: 6px">Windows installer: <span id="footer-exe">FindThem-Setup-1.0.0.exe</span> · macOS: <span id="footer-dmg">FindThem-1.0.0-arm64.dmg</span></div>
+      </footer>
+    </div>
+
+    <script>
+      // Real file checks: never present a download that does not exist.
+      const human = (bytes) => (bytes > 1024 * 1024 ? (bytes / 1024 / 1024).toFixed(1) + ' MB' : Math.round(bytes / 1024) + ' KB')
+
+      async function inspect(linkId, metaId, fallback) {
+        const link = document.getElementById(linkId)
+        const meta = document.getElementById(metaId)
+        const href = link.getAttribute('href')
+        try {
+          const res = await fetch(href, { method: 'HEAD' })
+          if (!res.ok) throw new Error(String(res.status))
+          const size = Number(res.headers.get('content-length') || 0)
+          if (meta) meta.textContent = [fallback, size ? human(size) : null].filter(Boolean).join(' · ')
+          return { ok: true, size }
+        } catch {
+          link.classList.add('disabled')
+          link.setAttribute('aria-disabled', 'true')
+          link.removeAttribute('download')
+          link.addEventListener('click', (event) => event.preventDefault())
+          if (meta) meta.textContent = 'No build published yet'
+          return { ok: false, size: 0 }
+        }
+      }
+
+      ;(async () => {
+        const win = await inspect('dl-win', 'win-meta', 'Windows 10 / 11 · 64-bit')
+        if (win.size) document.getElementById('win-size').textContent = human(win.size)
+        const mac = await inspect('dl-mac', 'mac-meta', 'Apple silicon / Intel · .dmg')
+        if (!mac.ok) {
+          const dl = document.getElementById('dl-mac')
+          dl.querySelector('b').textContent = 'macOS build not published yet'
+          const note = document.getElementById('mac-note')
+          note.hidden = false
+          note.innerHTML =
+            'The macOS installer is produced by the release workflow on a macOS runner (<code>.github/workflows/desktop-release.yml</code>) and requires an Apple Developer ID certificate for signing and notarization. It is not downloadable from this machine yet.'
+        }
+      })()
+    </script>
+  </body>
+</html>

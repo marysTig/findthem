@@ -1,0 +1,84 @@
+// Plans, categories and feature gating.
+
+export const CATEGORIES = [
+  { key: 'restaurants', label: 'Restaurants' },
+  { key: 'hotels', label: 'Hotels' },
+  { key: 'dentists', label: 'Dentists' },
+  { key: 'clinics', label: 'Clinics' },
+  { key: 'real_estate', label: 'Real estate agencies' },
+  { key: 'car_dealerships', label: 'Car dealerships' },
+  { key: 'construction', label: 'Construction companies' },
+  { key: 'beauty_salons', label: 'Beauty salons' },
+  { key: 'gyms', label: 'Gyms' },
+  { key: 'retail', label: 'Retail stores' },
+  { key: 'marketing', label: 'Marketing agencies' },
+]
+
+export const PLAN_LIST = [
+  {
+    id: 'starter',
+    name: 'Starter',
+    price: 19,
+    credits: 100,
+    tagline: 'For testing a market',
+    features: ['100 lead credits / month', 'Basic filters', 'CSV export', 'Private searches & saved leads'],
+    limits: { advancedFilters: false, xlsx: false, lists: false, crm: false, maxResults: 100 },
+  },
+  {
+    id: 'growth',
+    name: 'Growth',
+    price: 39,
+    credits: 300,
+    tagline: 'For active outbound teams',
+    features: ['300 lead credits / month', 'Advanced filters', 'CSV + Excel (XLSX) exports', 'Saved lead lists', 'Search history'],
+    limits: { advancedFilters: true, xlsx: true, lists: true, crm: false, maxResults: 300 },
+  },
+  {
+    id: 'pro',
+    name: 'Pro',
+    price: 79,
+    credits: 1000,
+    tagline: 'Full prospecting workspace',
+    features: ['1,000 lead credits / month', 'All filters', 'Lead management (statuses & notes)', 'Advanced exports', 'Priority support'],
+    limits: { advancedFilters: true, xlsx: true, lists: true, crm: true, maxResults: 500 },
+  },
+]
+
+export const PLANS = Object.fromEntries(PLAN_LIST.map((p) => [p.id, p]))
+
+export function planOf(user) {
+  return PLANS[user?.plan] || PLANS.starter
+}
+
+export function limitsOf(user) {
+  return planOf(user).limits
+}
+
+export function can(user, feature) {
+  const limits = limitsOf(user)
+  if (feature === 'advancedFilters') return limits.advancedFilters
+  if (feature === 'xlsx') return limits.xlsx
+  if (feature === 'lists') return limits.lists
+  if (feature === 'crm') return limits.crm
+  return true
+}
+
+export function categoryLabel(key) {
+  return CATEGORIES.find((c) => c.key === key)?.label || key || 'Custom'
+}
+
+// Payment is only ever "enabled" when a real provider is configured.
+export const REQUIRED_PAYMENT_ENV = ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'APP_ORIGIN']
+
+export function paymentStatus() {
+  const missing = REQUIRED_PAYMENT_ENV.filter((k) => !process.env[k])
+  return {
+    configured: missing.length === 0,
+    provider: process.env.PAYMENT_PROVIDER || 'stripe',
+    missing,
+    note:
+      missing.length === 0
+        ? 'Payment provider configured.'
+        : 'Billing is pending configuration. No payment is simulated: plan changes stay disabled until a payment provider is connected.',
+  }
+}

@@ -1,0 +1,16 @@
+const { contextBridge, ipcRenderer } = require('electron')
+
+const flag = (name) => {
+  const hit = process.argv.find((arg) => arg.startsWith(`--${name}=`))
+  return hit ? hit.slice(name.length + 3) : ''
+}
+
+contextBridge.exposeInMainWorld('findthem', {
+  platform: process.platform,
+  version: flag('findthem-version'),
+  getConfig: () => ipcRenderer.invoke('findthem:config'),
+  setToken: (token) => ipcRenderer.invoke('findthem:set-token', token),
+  clearToken: () => ipcRenderer.invoke('findthem:clear-token'),
+  setApiBase: (url) => ipcRenderer.invoke('findthem:set-api-base', url),
+  quit: () => ipcRenderer.invoke('findthem:quit'),
+})

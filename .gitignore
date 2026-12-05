@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/
+.env
+*.log
+release/
+artifacts/
+site/downloads/*.exe
+site/downloads/*.dmg
+site/downloads/*.zip

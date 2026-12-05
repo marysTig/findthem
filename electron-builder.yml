@@ -1,0 +1,85 @@
+appId: com.findthem.desktop
+productName: FindThem
+copyright: Copyright © 2026 FindThem
+
+directories:
+  buildResources: build
+  output: release
+
+files:
+  - dist/**
+  - desktop/**
+  - build/icon.png
+  - package.json
+  - "!**/*.map"
+  - "!**/node_modules/**/{test,__tests__,tests,powered-test,example,examples}/**"
+
+extraResources:
+  - from: resources/config.json
+    to: config.json
+
+asar: true
+compression: normal
+removePackageScripts: true
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  # electron-builder converts this PNG into a multi-size .ico for the exe.
+  icon: build/icon.png
+  artifactName: ${productName}-Setup-${version}.${ext}
+  # Code signing: set CSC_LINK (base64 .pfx) and CSC_KEY_PASSWORD before building.
+  # Alternatively pass --config.win.sign using a custom sign function.
+  signAndEditExecutable: true
+  verifyUpdateCodeSignature: false
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: FindThem
+  uninstallDisplayName: FindThem ${version}
+  deleteAppDataOnUninstall: false
+  artifactName: ${productName}-Setup-${version}.${ext}
+
+mac:
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  category: public.app-category.business
+  icon: build/icon.png
+  artifactName: ${productName}-${version}-${arch}.${ext}
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # Signing: set CSC_LINK / CSC_KEY_PASSWORD (Developer ID Application certificate).
+  # Notarization: set APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID, then
+  # build with --config.mac.notarize=true (or FINDTHEM_NOTARIZE=1 in CI).
+  notarize: false
+  extendInfo:
+    NSCameraUsageDescription: FindThem does not use the camera.
+    NSHumanReadableCopyright: Copyright © 2026 FindThem
+
+dmg:
+  title: FindThem ${version}
+  icon: build/icon.png
+  iconSize: 110
+  contents:
+    - x: 150
+      y: 190
+      type: file
+    - x: 420
+      y: 190
+      type: link
+      path: /Applications
+  window:
+    width: 600
+    height: 380
