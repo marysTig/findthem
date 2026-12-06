@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { api } from './api.js'
 import { Icon, Spinner, ToastProvider } from './components.jsx'
+import logo from './logo.png'
 import { AuthContext, useAuth } from './auth.js'
 import { forgetToken, initDesktop, persistToken } from './desktop.js'
 import LoginPage from './pages/Login.jsx'
@@ -28,7 +29,7 @@ const NAV = [
 function Brand({ compact = false }) {
   return (
     <Link to="/app" className="brand">
-      <span className="brand-mark"><Icon name="globe" size={18} /></span>
+      <span className="brand-mark"><img src={logo} alt="FindThem" /></span>
       {!compact ? (
         <span className="brand-text">
           <strong>FindThem</strong>

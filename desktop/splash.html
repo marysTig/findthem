@@ -13,9 +13,9 @@
         -webkit-app-region: drag; user-select: none; overflow: hidden;
       }
       .wrap { text-align: center; padding: 0 34px; }
-      .mark { width: 74px; height: 74px; border-radius: 20px; margin: 0 auto 18px; display: grid; place-items: center;
-        background: linear-gradient(140deg, #d4a843 0%, #a07828 55%, #7a5c1e 100%);
+      .mark { width: 74px; height: 74px; border-radius: 20px; margin: 0 auto 18px; overflow: hidden;
         box-shadow: 0 18px 40px rgba(212,168,67,.35), inset 0 1px 0 rgba(255,255,255,.25); }
+      .mark img { width: 100%; height: 100%; object-fit: cover; display: block; }
       h1 { font-size: 22px; letter-spacing: -.4px; margin: 0 0 6px; font-weight: 700; }
       p { margin: 0; font-size: 12.5px; color: #b8a88a; letter-spacing: .2px; }
       .bar { margin-top: 22px; height: 4px; width: 190px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; margin-left: auto; margin-right: auto; }
@@ -28,11 +28,7 @@
   <body>
     <div class="wrap">
       <div class="mark">
-        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-          <circle cx="17" cy="16" r="8.5" stroke="#fff" stroke-width="2.6" />
-          <path d="M23.4 22.6 30 29.2" stroke="#fff" stroke-width="2.8" stroke-linecap="round" />
-          <circle cx="17" cy="16" r="3.1" fill="#fff" />
-        </svg>
+        <img src="../build/icon.png" alt="FindThem" />
       </div>
       <h1>FindThem</h1>
       <p>Starting your prospecting workspace…</p>

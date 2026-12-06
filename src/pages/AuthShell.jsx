@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom'
 import { Icon } from '../components.jsx'
+import logo from '../logo.png'
 
 export default function AuthShell({ title, subtitle, children, footer }) {
   return (
     <div className="auth">
       <aside className="auth-aside">
         <Link to="/" className="brand light">
-          <span className="brand-mark"><Icon name="globe" size={18} /></span>
+          <span className="brand-mark"><img src={logo} alt="FindThem" /></span>
           <span className="brand-text"><strong>FindThem</strong><small>B2B prospecting</small></span>
         </Link>
         <div className="auth-pitch">

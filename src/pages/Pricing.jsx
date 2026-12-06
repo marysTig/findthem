@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import { useAuth } from '../auth.js'
 import { Icon, Spinner } from '../components.jsx'
+import logo from '../logo.png'
 
 export function PlanCards({ plans, currentPlan, onChoose, busyPlan, payment }) {
   return (
@@ -58,7 +59,7 @@ export default function Pricing({ publicPage = false }) {
     <div className={publicPage ? 'public-page' : 'page'}>
       <header className="public-head">
         <Link to={publicPage ? '/' : '/app'} className="brand">
-          <span className="brand-mark"><Icon name="globe" size={18} /></span>
+          <span className="brand-mark"><img src={logo} alt="FindThem" /></span>
           <span className="brand-text"><strong>FindThem</strong><small>B2B prospecting</small></span>
         </Link>
         <div className="row gap-8">
