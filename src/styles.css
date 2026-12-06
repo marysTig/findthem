@@ -1,8 +1,8 @@
 /* ─── tokens ─────────────────────────────────────────────────────────────── */
 :root {
-  --navy: #0b1526;
-  --navy-2: #111e33;
-  --navy-3: #17253d;
+  --navy: #1a1a1a;
+  --navy-2: #242018;
+  --navy-3: #2e2a1e;
   --bg: #f5f7fb;
   --card: #ffffff;
   --text: #101828;
@@ -10,11 +10,11 @@
   --muted: #667085;
   --border: #e4e7ec;
   --border-strong: #d0d5dd;
-  --blue: #2563eb;
-  --blue-600: #1d4ed8;
-  --blue-50: #eff4ff;
-  --purple: #6d5df6;
-  --purple-50: #f3f1ff;
+  --blue: #d4a843;
+  --blue-600: #a07828;
+  --blue-50: #fdf6e3;
+  --purple: #a07828;
+  --purple-50: #f5edd8;
   --green: #0f9f6e;
   --green-50: #e8f8f0;
   --amber: #b54708;
@@ -77,7 +77,7 @@ input, select, textarea { font-family: inherit; }
   width: 256px;
   flex: none;
   background: var(--navy);
-  color: #cbd5e1;
+  color: #d4c4a0;
   display: flex;
   flex-direction: column;
   padding: 20px 16px 16px;
@@ -88,7 +88,7 @@ input, select, textarea { font-family: inherit; }
 }
 
 .sidebar-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; }
-.sidebar-close { display: none; color: #94a3b8; }
+.sidebar-close { display: none;   color: #a89878; }
 
 .brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; }
 .brand:hover { text-decoration: none; }
@@ -96,22 +96,22 @@ input, select, textarea { font-family: inherit; }
   display: grid; place-items: center;
   width: 34px; height: 34px; border-radius: 10px;
   background: linear-gradient(140deg, var(--blue), var(--purple));
-  color: #fff; box-shadow: 0 6px 18px -8px rgba(37, 99, 235, 0.8);
+  color: #fff; box-shadow: 0 6px 18px -8px rgba(212, 168, 67, 0.8);
 }
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
 .brand-text strong { font-size: 15px; letter-spacing: -0.01em; }
-.brand-text small { font-size: 11px; color: #94a3b8; }
+.brand-text small { font-size: 11px;   color: #a89878; }
 .brand.light .brand-text strong { color: #fff; }
 
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav-label {
   font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.09em;
-  color: #64748b; padding: 0 10px; margin-bottom: 8px;
+  color: #8a7a5a; padding: 0 10px; margin-bottom: 8px;
 }
 .nav-item {
   display: flex; align-items: center; gap: 10px;
   padding: 9px 10px; border-radius: 9px;
-  color: #cbd5e1; font-size: 13.5px; font-weight: 500;
+  color: #d4c4a0; font-size: 13.5px; font-weight: 500;
   background: transparent; border: 0; cursor: pointer; width: 100%; text-align: left;
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -136,13 +136,13 @@ input, select, textarea { font-family: inherit; }
 .sidebar-user { display: flex; align-items: center; gap: 10px; padding: 4px 6px 8px; min-width: 0; }
 .avatar {
   width: 32px; height: 32px; flex: none; border-radius: 50%;
-  background: linear-gradient(140deg, #2563eb, #6d5df6);
+  background: linear-gradient(140deg, #d4a843, #a07828);
   display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 13px;
 }
 .sidebar-user-text { display: flex; flex-direction: column; min-width: 0; }
-.sidebar-user-text strong { color: #e2e8f0; font-size: 12.5px; font-weight: 600; }
-.sidebar-user-text small { color: #94a3b8; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.logout { color: #94a3b8; }
+.sidebar-user-text strong {   color: #f0ead6; font-size: 12.5px; font-weight: 600; }
+.sidebar-user-text small {   color: #a89878; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.logout {   color: #a89878; }
 .logout:hover { color: #fecaca; background: rgba(248, 113, 113, 0.12); }
 .sidebar-scrim { display: none; }
 
@@ -466,8 +466,8 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 /* ─── auth ───────────────────────────────────────────────────────────────── */
 .auth { display: grid; grid-template-columns: minmax(320px, 460px) 1fr; min-height: 100vh; }
 .auth-aside {
-  background: radial-gradient(1200px 600px at -10% -10%, #1d3fa8 0%, transparent 55%),
-              radial-gradient(900px 500px at 110% 110%, #5b3fd1 0%, transparent 55%),
+  background: radial-gradient(1200px 600px at -10% -10%, #2a2210 0%, transparent 55%),
+              radial-gradient(900px 500px at 110% 110%, #1f1c12 0%, transparent 55%),
               var(--navy);
   color: #dbe4f3; padding: 32px; display: flex; flex-direction: column; gap: 32px;
 }
