@@ -4,7 +4,7 @@ import { api } from './api.js'
 import { Icon, Spinner, ToastProvider } from './components.jsx'
 import logo from './logo.png'
 import { AuthContext, useAuth } from './auth.js'
-import { forgetToken, initDesktop, persistToken } from './desktop.js'
+import { supabase } from './supabase.js'
 import LoginPage from './pages/Login.jsx'
 import SignupPage from './pages/Signup.jsx'
 import ForgotPage from './pages/Forgot.jsx'
@@ -137,8 +137,13 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     try {
-      const data = await api('/api/auth/me')
-      setSession(data.user ? data : null)
+      const { data } = await supabase.auth.getSession()
+      if (!data?.session) {
+        setSession(null)
+        return
+      }
+      const me = await api('/api/auth/me')
+      setSession(me?.user ? me : null)
     } catch {
       setSession(null)
     } finally {
@@ -148,30 +153,51 @@ export default function App() {
 
   useEffect(() => {
     let alive = true
-    ;(async () => {
-      await initDesktop()
-      if (alive) await refresh()
-    })()
-    return () => { alive = false }
+    refresh()
+    const { data } = supabase.auth.onAuthStateChange(() => {
+      if (alive) refresh()
+    })
+    return () => {
+      alive = false
+      data?.subscription?.unsubscribe?.()
+    }
   }, [refresh])
 
   const login = useCallback(async (payload) => {
-    const data = await api('/api/auth/login', { method: 'POST', body: payload })
-    if (data.token) await persistToken(data.token)
-    setSession(data)
-    return data
+    const { error } = await supabase.auth.signInWithPassword({
+      email: payload.email,
+      password: payload.password,
+    })
+    if (error) throw new Error(error.message)
+    const me = await api('/api/auth/me')
+    setSession(me)
+    return me
   }, [])
 
   const signup = useCallback(async (payload) => {
-    const data = await api('/api/auth/signup', { method: 'POST', body: payload })
-    if (data.token) await persistToken(data.token)
-    setSession(data)
-    return data
+    const { data, error } = await supabase.auth.signUp({
+      email: payload.email,
+      password: payload.password,
+      options: {
+        data: {
+          full_name: payload.fullName,
+          company: payload.company || null,
+          country: payload.country || null,
+        },
+      },
+    })
+    if (error) throw new Error(error.message)
+    // When email confirmation is enabled Supabase returns no session yet.
+    if (!data.session) {
+      throw new Error('Account created. Confirm your email address, then sign in.')
+    }
+    const me = await api('/api/auth/me')
+    setSession(me)
+    return me
   }, [])
 
   const logout = useCallback(async () => {
-    try { await api('/api/auth/logout', { method: 'POST', body: {} }) } catch { /* ignore */ }
-    await forgetToken()
+    await supabase.auth.signOut()
     setSession(null)
   }, [])
 

@@ -1,21 +1,21 @@
-import { getApiBase, getToken, isDesktop, forgetToken } from './desktop.js'
+import * as XLSX from 'xlsx'
+import { supabase } from './supabase.js'
+import { CATEGORIES, PLANS, PLAN_LIST, PAYMENT_STATUS, categoryLabel, limitsOf, can } from './lib/catalog.js'
+import { scoreLead, scoreBand } from './lib/scoring.js'
+import { runSearch, fetchOsmElement, contactFromTags, osmObjectUrl } from './lib/providers.js'
+import { COUNTRIES } from '../server/geo.js'
 
 /**
- * Absolute URL for the API. In the browser this is a same-origin path; in the
- * desktop shell it targets the configured (online) FindThem server.
+ * Supabase-native API layer.
+ *
+ * This module keeps the exact `api(path, { method, body })` contract the pages
+ * already use, but every call is answered by Supabase (Auth + Postgres with row
+ * level security) instead of the old Bun server. Nothing leaves the device
+ * except the OpenStreetMap/Photon queries needed to discover businesses.
  */
-const url = (path) => (getApiBase() ? `${getApiBase()}${path}` : path)
-
-function authHeaders(extra = {}) {
-  const headers = { ...extra }
-  if (isDesktop) headers['X-FindThem-Client'] = 'desktop'
-  const token = getToken()
-  if (token) headers.Authorization = `Bearer ${token}`
-  return headers
-}
 
 export class ApiError extends Error {
-  constructor(message, status, code, data) {
+  constructor(message, status = 400, code, data) {
     super(message)
     this.status = status
     this.code = code
@@ -23,38 +23,584 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = 'GET', body } = {}) {
-  const res = await fetch(url(path), {
-    method,
-    credentials: isDesktop ? 'omit' : 'same-origin',
-    headers: authHeaders(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  const type = res.headers.get('content-type') || ''
-  const data = type.includes('application/json') ? await res.json().catch(() => ({})) : await res.text()
-  if (!res.ok) {
-    if (res.status === 401 && isDesktop) await forgetToken()
-    const message = typeof data === 'string' && data ? data : data?.error || 'Request failed'
-    throw new ApiError(message, res.status, data?.code, data)
-  }
-  return data
+const SOURCE_LABELS = {
+  photon: 'OpenStreetMap (Photon)',
+  overpass: 'OpenStreetMap (Overpass)',
+  demo: 'FindThem demo',
 }
 
-export async function downloadExport(payload) {
-  const res = await fetch(url('/api/exports'), {
-    method: 'POST',
-    credentials: isDesktop ? 'omit' : 'same-origin',
-    headers: authHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify(payload),
-  })
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}))
-    throw new ApiError(data?.error || 'Export failed', res.status, data?.code)
+// ─── helpers ────────────────────────────────────────────────────────────────
+
+async function currentUser() {
+  const { data } = await supabase.auth.getSession()
+  if (!data?.session?.user) throw new ApiError('Authentication required', 401)
+  return data.session.user
+}
+
+const toUser = (p) =>
+  p && {
+    id: p.id,
+    email: p.email,
+    fullName: p.full_name,
+    company: p.company,
+    country: p.country,
+    plan: p.plan,
+    planStatus: p.plan_status,
+    trialEndsAt: p.trial_ends_at,
+    creditsRemaining: p.credits_remaining,
+    createdAt: p.created_at,
   }
-  const blob = await res.blob()
-  const disposition = res.headers.get('content-disposition') || ''
-  const match = disposition.match(/filename="([^"]+)"/)
-  const filename = match ? match[1] : `findthem-export.${payload.format || 'csv'}`
+
+const toPlan = (p) => ({
+  ...(PLANS[p?.plan] || PLANS.starter),
+  status: p?.plan_status || 'trial',
+  trialEndsAt: p?.trial_ends_at || null,
+  limits: limitsOf(p?.plan),
+})
+
+/** Reads the profile row, creating it if the signup trigger has not run. */
+async function profile(user) {
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle()
+  if (error) throw new ApiError(error.message, 500)
+  if (data) return data
+
+  const { data: created, error: insertError } = await supabase
+    .from('profiles')
+    .insert({
+      id: user.id,
+      email: user.email,
+      full_name: user.user_metadata?.full_name || String(user.email || '').split('@')[0],
+      company: user.user_metadata?.company || null,
+      country: user.user_metadata?.country || null,
+      plan: 'pro',
+      plan_status: 'trial',
+      trial_ends_at: new Date(Date.now() + 14 * 86400000).toISOString(),
+      credits_remaining: 1000,
+    })
+    .select('*')
+    .single()
+  if (insertError) throw new ApiError(insertError.message, 500)
+  return created
+}
+
+function leadFrom(b, score) {
+  if (!b) return null
+  return {
+    id: b.id,
+    name: b.name,
+    categoryKey: b.category_key,
+    categoryLabel: b.category_label,
+    country: b.country,
+    region: b.region,
+    city: b.city,
+    address: b.address,
+    phone: b.phone,
+    email: b.email,
+    website: b.website,
+    latitude: b.latitude,
+    longitude: b.longitude,
+    source: b.source,
+    sourceLabel: SOURCE_LABELS[b.source] || b.source,
+    sourceUrl: b.source_url,
+    verificationStatus: b.verification_status,
+    verificationNote: b.verification_note,
+    qualityScore: score ?? b.quality_score ?? 0,
+    qualityBand: scoreBand(score ?? b.quality_score ?? 0),
+    scoreBreakdown: Array.isArray(b.score_breakdown) ? b.score_breakdown : [],
+    lastVerifiedAt: b.last_verified_at,
+    firstSeenAt: b.first_seen_at,
+    isDemo: b.source === 'demo',
+  }
+}
+
+function searchLabel(ctx) {
+  const place = [ctx.cities?.[0], ctx.region, ctx.country].filter(Boolean)
+  const where = place.length ? place.join(', ') : 'Worldwide'
+  const what =
+    ctx.customCategory ||
+    (ctx.categories || []).map((c) => categoryLabel(c)).join(', ') ||
+    (ctx.keyword ? `“${ctx.keyword}”` : 'All categories')
+  return `${what} — ${where}`
+}
+
+const normalizeName = (name) =>
+  String(name || '')
+    .toLowerCase()
+    .replace(/\b(inc|ltd|llc|gmbh|sarl|srl|sas|bv|nv|plc|co)\b\.?/g, '')
+    .replace(/[^a-z0-9]/g, '')
+
+const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+const arrayOf = (v) => (Array.isArray(v) ? v : [])
+
+// ─── discovery ──────────────────────────────────────────────────────────────
+
+async function createSearch(user, body) {
+  const ctx = {
+    country: str(body.country, 100),
+    region: str(body.region, 100),
+    cities: arrayOf(body.cities).slice(0, 10),
+    categories: arrayOf(body.categories).slice(0, 8),
+    keyword: str(body.keyword, 100),
+    customCategory: str(body.customCategory, 100),
+    limit: Math.min(Math.max(Number(body.limit) || 25, 1), 500),
+  }
+  const filters = body.filters && typeof body.filters === 'object' ? body.filters : {}
+
+  if (!ctx.country && !ctx.region && ctx.cities.length === 0 && !ctx.keyword) {
+    throw new ApiError('Choose a location (country, region or city) or add a keyword before searching.')
+  }
+  if (!ctx.categories.length && !ctx.customCategory && !ctx.keyword) {
+    throw new ApiError('Select at least one business category.')
+  }
+
+  const advancedUsed = ['hasWebsite', 'hasPhone', 'hasEmail'].some((k) => filters[k] && filters[k] !== 'any') || Number(filters.minScore) > 0
+  if (advancedUsed && !can(user.plan, 'advancedFilters')) {
+    throw new ApiError(`Your ${toPlan(user).name} plan does not include advanced filters. Upgrade to Growth to unlock them.`, 403, 'plan_required')
+  }
+
+  const result = await runSearch({
+    country: ctx.country,
+    region: ctx.region,
+    cities: ctx.cities,
+    categories: ctx.categories,
+    keyword: ctx.customCategory || ctx.keyword,
+    limit: ctx.limit,
+  })
+
+  const live = result.provider !== 'demo'
+  let records = result.records || []
+  let truncated = false
+
+  const plan = toPlan(user)
+  const remaining = Number(user.credits_remaining ?? 0)
+
+  if (live) {
+    if (remaining <= 0) {
+      throw new ApiError('You have no lead credits left. Upgrade your plan to keep prospecting.', 402, 'no_credits')
+    }
+    if (records.length > remaining) {
+      records = records.slice(0, remaining)
+      truncated = true
+    }
+  }
+  const creditsSpent = live ? records.length : 0
+
+  const label = searchLabel(ctx)
+  const scoringCtx = { categories: ctx.categories, keyword: ctx.keyword, country: ctx.country, region: ctx.region, city: ctx.cities[0] }
+
+  const scored = records.map((record) => {
+    const { score, breakdown } = scoreLead(record, scoringCtx)
+    return {
+      record,
+      score,
+      breakdown,
+      row: {
+        source: record.source,
+        source_id: record.source_id,
+        name: record.name,
+        category_key: record.category_key || null,
+        category_label: record.category_label || null,
+        country: record.country || null,
+        region: record.region || null,
+        city: record.city || null,
+        address: record.address || null,
+        phone: record.phone || null,
+        email: record.email || null,
+        website: record.website || null,
+        latitude: record.latitude ?? null,
+        longitude: record.longitude ?? null,
+        source_url: record.source_url || null,
+        quality_score: score,
+        score_breakdown: breakdown,
+        verification_status: record.verification_status || 'unverified',
+        verification_note: record.verification_note || null,
+        last_verified_at: record.last_verified_at || null,
+        raw_json: record.raw || {},
+      },
+    }
+  })
+
+  const { data: searchRow, error: searchError } = await supabase
+    .from('searches')
+    .insert({
+      user_id: user.id,
+      label,
+      country: ctx.country || null,
+      region: ctx.region || null,
+      cities: ctx.cities,
+      categories: ctx.categories,
+      keyword: ctx.keyword || null,
+      filters,
+      provider: result.provider,
+      mode: result.mode,
+      results_count: scored.length,
+      credits_spent: creditsSpent,
+      notes: result.note || null,
+    })
+    .select('id')
+    .single()
+  if (searchError) throw new ApiError(searchError.message, 500)
+  const searchId = searchRow.id
+
+  if (scored.length) {
+    const { data: businesses, error: upsertError } = await supabase
+      .from('businesses')
+      .upsert(scored.map((s) => s.row), { onConflict: 'source,source_id' })
+      .select('id, source, source_id')
+    if (upsertError) throw new ApiError(upsertError.message, 500)
+
+    const idByKey = new Map((businesses || []).map((b) => [`${b.source}|${b.source_id}`, b.id]))
+    const links = scored
+      .map((s) => {
+        const id = idByKey.get(`${s.record.source}|${s.record.source_id}`)
+        return id ? { search_id: searchId, business_id: id, score: s.score } : null
+      })
+      .filter(Boolean)
+
+    if (links.length) {
+      const { error: linkError } = await supabase.from('search_businesses').upsert(links, { onConflict: 'search_id,business_id' })
+      if (linkError) throw new ApiError(linkError.message, 500)
+    }
+  }
+
+  if (creditsSpent > 0) {
+    const { error: spendError } = await supabase.rpc('spend_credits', {
+      p_amount: creditsSpent,
+      p_reason: `Search credits (${label})`,
+      p_search: searchId,
+    })
+    if (spendError) {
+      if (String(spendError.message).includes('NO_CREDITS')) {
+        throw new ApiError('You have no lead credits left. Upgrade your plan to keep prospecting.', 402, 'no_credits')
+      }
+      throw new ApiError(spendError.message, 500)
+    }
+  }
+
+  const fresh = await profile(user)
+
+  return {
+    searchId,
+    label,
+    provider: result.provider,
+    mode: result.mode,
+    note: result.note,
+    attribution: result.attribution || null,
+    creditsSpent,
+    truncated,
+    resultsCount: scored.length,
+    user: toUser(fresh),
+    plan: toPlan(fresh),
+    filters,
+    query: ctx,
+  }
+}
+
+async function searchResults(user, searchId, params) {
+  const { data: search, error } = await supabase.from('searches').select('*').eq('id', searchId).eq('user_id', user.id).maybeSingle()
+  if (error) throw new ApiError(error.message, 500)
+  if (!search) throw new ApiError('Search not found', 404)
+
+  const { data: links, error: linkError } = await supabase
+    .from('search_businesses')
+    .select('score, businesses!inner(*)')
+    .eq('search_id', searchId)
+  if (linkError) throw new ApiError(linkError.message, 500)
+
+  let rows = (links || []).filter((l) => l.businesses).map((l) => leadFrom(l.businesses, l.score))
+
+  const q = str(params.get('q'), 100).toLowerCase()
+  const hasWebsite = params.get('hasWebsite') || 'any'
+  const hasPhone = params.get('hasPhone') || 'any'
+  const hasEmail = params.get('hasEmail') || 'any'
+  const minScore = Number(params.get('minScore') || 0)
+  const dedupe = params.get('dedupe') === '1'
+  const sort = params.get('sort') || 'score'
+  const dir = params.get('dir') === 'asc' ? 'asc' : 'desc'
+
+  if (q) rows = rows.filter((r) => [r.name, r.city, r.categoryLabel].some((v) => String(v || '').toLowerCase().includes(q)))
+  if (hasWebsite !== 'any') rows = rows.filter((r) => (hasWebsite === 'yes' ? !!r.website : !r.website))
+  if (hasPhone !== 'any') rows = rows.filter((r) => (hasPhone === 'yes' ? !!r.phone : !r.phone))
+  if (hasEmail !== 'any') rows = rows.filter((r) => (hasEmail === 'yes' ? !!r.email : !r.email))
+  if (minScore > 0) rows = rows.filter((r) => Number(r.qualityScore || 0) >= minScore)
+
+  if (dedupe) {
+    const seen = new Set()
+    rows = rows.filter((r) => {
+      const key = `${normalizeName(r.name)}|${String(r.city || '').toLowerCase()}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }
+
+  const sortKey = { name: 'name', category: 'categoryLabel', city: 'city', country: 'country', score: 'qualityScore', verified: 'lastVerifiedAt', status: 'verificationStatus' }[sort] || 'qualityScore'
+  rows.sort((a, b) => {
+    const av = a[sortKey] ?? ''
+    const bv = b[sortKey] ?? ''
+    if (typeof av === 'number' && typeof bv === 'number') return dir === 'asc' ? av - bv : bv - av
+    return dir === 'asc' ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av))
+  })
+
+  const perPage = Math.min(Math.max(Number(params.get('perPage')) || 25, 5), 100)
+  const total = rows.length
+  const pages = Math.max(1, Math.ceil(total / perPage))
+  const page = Math.min(Math.max(Number(params.get('page')) || 1, 1), pages)
+  const slice = rows.slice((page - 1) * perPage, page * perPage)
+
+  const ids = slice.map((r) => r.id)
+  let savedMap = new Map()
+  if (ids.length) {
+    const { data: saved } = await supabase.from('saved_leads').select('id, business_id, status').eq('user_id', user.id).in('business_id', ids)
+    savedMap = new Map((saved || []).map((r) => [r.business_id, r]))
+  }
+
+  return {
+    search: {
+      id: search.id,
+      label: search.label,
+      provider: search.provider,
+      mode: search.mode,
+      note: search.notes,
+      resultsCount: search.results_count,
+      creditsSpent: search.credits_spent,
+      createdAt: search.created_at,
+    },
+    rows: slice.map((r) => ({
+      ...r,
+      savedId: savedMap.get(r.id)?.id || null,
+      savedStatus: savedMap.get(r.id)?.status || null,
+    })),
+    total,
+    page,
+    perPage,
+    pages,
+  }
+}
+
+// ─── dashboard ──────────────────────────────────────────────────────────────
+
+async function dashboard(user) {
+  const { data: searches } = await supabase.from('searches').select('*').eq('user_id', user.id).order('id', { ascending: false }).limit(50)
+  const searchIds = (searches || []).map((s) => s.id)
+
+  let discovered = 0
+  if (searchIds.length) {
+    const { data: links } = await supabase.from('search_businesses').select('business_id').in('search_id', searchIds)
+    discovered = new Set((links || []).map((l) => l.business_id)).size
+  }
+
+  const { data: saved } = await supabase.from('saved_leads').select('status').eq('user_id', user.id)
+  const { data: exportRows } = await supabase.from('exports').select('*').eq('user_id', user.id).order('id', { ascending: false }).limit(5)
+  const { count: exportsCount } = await supabase.from('exports').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
+
+  const statuses = { new: 0, contacted: 0, interested: 0, converted: 0 }
+  for (const row of saved || []) statuses[row.status] = (statuses[row.status] || 0) + 1
+
+  const creditsUsed = (searches || []).filter((s) => s.credits_spent > 0).reduce((sum, s) => sum + s.credits_spent, 0)
+
+  return {
+    stats: {
+      leadsDiscovered: discovered,
+      leadsSaved: (saved || []).length,
+      searches: (searches || []).length,
+      creditsRemaining: user.credits_remaining,
+      creditsUsed,
+      exports: exportsCount || 0,
+      statuses,
+    },
+    recentSearches: (searches || []).slice(0, 6).map((s) => ({
+      id: s.id,
+      label: s.label,
+      provider: s.provider,
+      mode: s.mode,
+      resultsCount: s.results_count,
+      creditsSpent: s.credits_spent,
+      country: s.country,
+      region: s.region,
+      createdAt: s.created_at,
+    })),
+    recentExports: (exportRows || []).map((e) => ({
+      id: e.id,
+      format: e.format,
+      scope: e.scope,
+      scopeLabel: e.scope_label,
+      leadsCount: e.leads_count,
+      filename: e.filename,
+      createdAt: e.created_at,
+    })),
+    plan: toPlan(user),
+    subscription: { status: user.plan_status, current_period_end: user.trial_ends_at },
+    user: toUser(user),
+  }
+}
+
+// ─── saved leads / CRM ──────────────────────────────────────────────────────
+
+async function savedLeads(user, params) {
+  const { data, error } = await supabase
+    .from('saved_leads')
+    .select('id, status, created_at, updated_at, businesses!inner(*)')
+    .eq('user_id', user.id)
+    .order('updated_at', { ascending: false })
+  if (error) throw new ApiError(error.message, 500)
+
+  const q = str(params.get('q'), 100).toLowerCase()
+  const status = params.get('status') || ''
+  const listId = Number(params.get('listId')) || 0
+  const page = Math.max(Number(params.get('page')) || 1, 1)
+  const perPage = Math.min(Math.max(Number(params.get('perPage')) || 25, 5), 100)
+
+  let rows = (data || []).filter((r) => r.businesses)
+  const counts = { new: 0, contacted: 0, interested: 0, converted: 0 }
+  for (const row of rows) counts[row.status] = (counts[row.status] || 0) + 1
+
+  if (listId) {
+    const { data: items } = await supabase.from('lead_list_items').select('saved_lead_id').eq('list_id', listId)
+    const allowed = new Set((items || []).map((i) => i.saved_lead_id))
+    rows = rows.filter((r) => allowed.has(r.id))
+  }
+  if (status) rows = rows.filter((r) => r.status === status)
+  if (q) {
+    rows = rows.filter((r) =>
+      [r.businesses.name, r.businesses.city, r.businesses.category_label].some((v) => String(v || '').toLowerCase().includes(q)),
+    )
+  }
+
+  const total = rows.length
+  const pages = Math.max(1, Math.ceil(total / perPage))
+  const safePage = Math.min(page, pages)
+
+  return {
+    rows: rows.slice((safePage - 1) * perPage, safePage * perPage).map((r) => ({
+      savedId: r.id,
+      status: r.status,
+      savedAt: r.created_at,
+      updatedAt: r.updated_at,
+      lead: leadFrom(r.businesses),
+    })),
+    total,
+    page: safePage,
+    perPage,
+    pages,
+    counts,
+  }
+}
+
+async function saveLeads(user, businessIds) {
+  const ids = arrayOf(businessIds).map(Number).filter(Number.isFinite).slice(0, 500)
+  if (!ids.length) throw new ApiError('Select at least one lead to save')
+
+  const { count: before } = await supabase.from('saved_leads').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
+  const rows = ids.map((id) => ({ user_id: user.id, business_id: id, status: 'new', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }))
+  const { error } = await supabase.from('saved_leads').upsert(rows, { onConflict: 'user_id,business_id', ignoreDuplicates: true })
+  if (error) throw new ApiError(error.message, 500)
+  const { count: after } = await supabase.from('saved_leads').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
+
+  return { added: Math.max(0, (after || 0) - (before || 0)), total: after || 0 }
+}
+
+// ─── lists / notes ──────────────────────────────────────────────────────────
+
+async function lists(user) {
+  const { data, error } = await supabase.from('lead_lists').select('*').eq('user_id', user.id).order('id', { ascending: false })
+  if (error) throw new ApiError(error.message, 500)
+  const { data: items } = await supabase.from('lead_list_items').select('list_id')
+  const counts = {}
+  for (const i of items || []) counts[i.list_id] = (counts[i.list_id] || 0) + 1
+  return {
+    lists: (data || []).map((l) => ({ id: l.id, name: l.name, itemCount: counts[l.id] || 0, createdAt: l.created_at })),
+  }
+}
+
+// ─── exports ────────────────────────────────────────────────────────────────
+
+const COLUMNS = [
+  ['name', 'Business name'],
+  ['category', 'Category'],
+  ['country', 'Country'],
+  ['region', 'Region / state'],
+  ['city', 'City'],
+  ['address', 'Address'],
+  ['phone', 'Public business phone'],
+  ['email', 'Public business email'],
+  ['website', 'Website'],
+  ['source', 'Source'],
+  ['license', 'Source licence'],
+  ['dataType', 'Data type'],
+  ['verification', 'Verification status'],
+  ['score', 'Lead quality score'],
+  ['verified', 'Date last verified'],
+  ['sourceUrl', 'Source record URL'],
+]
+
+const toExportRows = (leads) =>
+  leads.map((l) => ({
+    name: l.name || '',
+    category: l.categoryLabel || '',
+    country: l.country || '',
+    region: l.region || '',
+    city: l.city || '',
+    address: l.address || '',
+    phone: l.phone || '',
+    email: l.email || '',
+    website: l.website || '',
+    source: l.sourceLabel || l.source || '',
+    license: l.source === 'demo' ? 'FindThem sample data' : '© OpenStreetMap contributors (ODbL 1.0)',
+    dataType: l.source === 'demo' ? 'DEMO SAMPLE — not a real business' : 'Live provider data',
+    verification: l.verificationStatus || 'unverified',
+    score: l.qualityScore ?? 0,
+    verified: l.lastVerifiedAt ? String(l.lastVerifiedAt).slice(0, 10) : '',
+    sourceUrl: l.sourceUrl || '',
+  }))
+
+const csvCell = (value) => {
+  const s = value == null ? '' : String(value)
+  return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+const slug = (value) =>
+  String(value || 'leads')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+    .slice(0, 48) || 'leads'
+
+async function collectLeads(user, payload) {
+  const scope = payload.scope === 'list' ? 'list' : payload.scope === 'saved' ? 'saved' : 'search'
+
+  if (scope === 'search') {
+    const searchId = Number(payload.searchId)
+    const { data: search } = await supabase.from('searches').select('id, label').eq('id', searchId).eq('user_id', user.id).maybeSingle()
+    if (!search) throw new ApiError('Search not found', 404)
+    const { data: links } = await supabase.from('search_businesses').select('score, businesses!inner(*)').eq('search_id', searchId)
+    let leads = (links || []).filter((l) => l.businesses).map((l) => leadFrom(l.businesses, l.score))
+    const selected = arrayOf(payload.businessIds).map(Number)
+    if (selected.length) leads = leads.filter((l) => selected.includes(l.id))
+    return { scope, label: search.label, leads }
+  }
+
+  if (scope === 'list') {
+    const listId = Number(payload.listId)
+    const { data: list } = await supabase.from('lead_lists').select('id, name').eq('id', listId).eq('user_id', user.id).maybeSingle()
+    if (!list) throw new ApiError('List not found', 404)
+    const { data: items } = await supabase.from('lead_list_items').select('saved_lead_id').eq('list_id', listId)
+    const ids = (items || []).map((i) => i.saved_lead_id)
+    if (!ids.length) return { scope, label: list.name, leads: [] }
+    const { data } = await supabase.from('saved_leads').select('businesses!inner(*)').eq('user_id', user.id).in('id', ids)
+    return { scope, label: list.name, leads: (data || []).filter((r) => r.businesses).map((r) => leadFrom(r.businesses)) }
+  }
+
+  const { data } = await supabase.from('saved_leads').select('id, businesses!inner(*)').eq('user_id', user.id).order('updated_at', { ascending: false })
+  let rows = (data || []).filter((r) => r.businesses)
+  const selected = arrayOf(payload.savedIds).map(Number)
+  if (selected.length) rows = rows.filter((r) => selected.includes(r.id))
+  return { scope, label: 'Saved leads', leads: rows.map((r) => leadFrom(r.businesses)) }
+}
+
+function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -63,12 +609,374 @@ export async function downloadExport(payload) {
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
-  return {
+}
+
+// ─── route dispatch ─────────────────────────────────────────────────────────
+
+export async function api(path, { method = 'GET', body } = {}) {
+  const [pathname, query] = path.split('?')
+  const params = new URLSearchParams(query || '')
+  const parts = pathname.split('/').filter(Boolean) // ['api', ...]
+  const rest = parts.slice(1)
+  const payload = body || {}
+
+  // Routes that need the signed-in user.
+  const needsUser = !(rest[0] === 'meta' || rest[0] === 'geo')
+  const user = needsUser ? await profile(await currentUser()) : null
+
+  if (rest[0] === 'meta') {
+    return {
+      categories: CATEGORIES,
+      plans: PLAN_LIST,
+      providers: [
+        {
+          id: 'photon',
+          label: 'OpenStreetMap (Photon)',
+          license: 'ODbL 1.0 — © OpenStreetMap contributors',
+          allowsCommercialExport: true,
+          enabled: true,
+          configured: true,
+          notes: 'Live business search over OpenStreetMap through the Photon API.',
+        },
+        {
+          id: 'demo',
+          label: 'FindThem demo dataset',
+          license: 'Sample data — not real businesses',
+          allowsCommercialExport: false,
+          enabled: true,
+          configured: true,
+          notes: 'Clearly labelled sample records used when no live provider answers.',
+        },
+      ],
+      payment: PAYMENT_STATUS,
+      defaultProvider: 'auto',
+      attribution: 'Business data from OpenStreetMap is © OpenStreetMap contributors, available under the ODbL 1.0 licence.',
+    }
+  }
+
+  if (rest[0] === 'geo' && rest[1] === 'countries') return { countries: COUNTRIES }
+
+  if (rest[0] === 'auth' && rest[1] === 'me') {
+    return { user: toUser(user), plan: toPlan(user), payment: PAYMENT_STATUS }
+  }
+
+  if (rest[0] === 'auth' && rest[1] === 'forgot' && method === 'POST') {
+    const email = str(payload.email, 254)
+    if (email) {
+      await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.href.split('#')[0] })
+    }
+    return {
+      ok: true,
+      message: 'If this email has an account, a password reset link has been sent.',
+      delivery: 'email',
+      deliveryNote: 'Supabase sends the reset email when SMTP is configured in your project.',
+      resetUrl: null,
+    }
+  }
+
+  if (rest[0] === 'auth' && rest[1] === 'reset' && method === 'POST') {
+    const password = String(payload.password || '')
+    if (password.length < 8) throw new ApiError('Password must be at least 8 characters long')
+    const { error } = await supabase.auth.updateUser({ password })
+    if (error) throw new ApiError(error.message)
+    return { ok: true }
+  }
+
+  if (rest[0] === 'dashboard') return dashboard(user)
+
+  if (rest[0] === 'search' && method === 'POST') return createSearch(user, payload)
+  if (rest[0] === 'searches' && !rest[1]) {
+    const { data } = await supabase.from('searches').select('*').eq('user_id', user.id).order('id', { ascending: false }).limit(50)
+    return { searches: (data || []).map((s) => ({ id: s.id, label: s.label, provider: s.provider, mode: s.mode, resultsCount: s.results_count, creditsSpent: s.credits_spent, createdAt: s.created_at })) }
+  }
+  if (rest[0] === 'searches' && rest[2] === 'results') return searchResults(user, Number(rest[1]), params)
+  if (rest[0] === 'searches' && method === 'DELETE') {
+    await supabase.from('searches').delete().eq('id', Number(rest[1])).eq('user_id', user.id)
+    return { ok: true }
+  }
+
+  if (rest[0] === 'businesses' && rest[2] === 'verify') return verifyWebsite(user, Number(rest[1]))
+  if (rest[0] === 'businesses' && rest[2] === 'refresh-source') return refreshSource(user, Number(rest[1]))
+  if (rest[0] === 'businesses' && !rest[2]) {
+    const leadId = Number(rest[1])
+    const { data: business } = await supabase.from('businesses').select('*').eq('id', leadId).maybeSingle()
+    if (!business) throw new ApiError('Lead not found', 404)
+    const { data: saved } = await supabase.from('saved_leads').select('*').eq('user_id', user.id).eq('business_id', leadId).maybeSingle()
+    const notes = saved
+      ? (await supabase.from('lead_notes').select('*').eq('user_id', user.id).eq('saved_lead_id', saved.id).order('id', { ascending: false })).data
+      : []
+    const listRows = saved
+      ? (await supabase.from('lead_list_items').select('list_id').eq('saved_lead_id', saved.id)).data
+      : []
+    const listIds = (listRows || []).map((r) => r.list_id)
+    const listData = listIds.length
+      ? (await supabase.from('lead_lists').select('id, name').in('id', listIds)).data
+      : []
+    return {
+      lead: leadFrom(business),
+      saved: saved ? { savedId: saved.id, status: saved.status, savedAt: saved.created_at } : null,
+      notes: (notes || []).map((n) => ({ id: n.id, body: n.body, createdAt: n.created_at })),
+      lists: listData || [],
+      provider: null,
+    }
+  }
+
+  if (rest[0] === 'saved' && rest[1] === 'bulk-delete' && method === 'POST') {
+    const ids = arrayOf(payload.ids).map(Number).filter(Number.isFinite)
+    if (!ids.length) throw new ApiError('Select at least one lead')
+    await supabase.from('saved_leads').delete().eq('user_id', user.id).in('id', ids)
+    return { removed: ids.length }
+  }
+  if (rest[0] === 'saved' && !rest[1] && method === 'POST') return saveLeads(user, payload.businessIds)
+  if (rest[0] === 'saved' && !rest[1]) return savedLeads(user, params)
+  if (rest[0] === 'saved' && rest[2] === 'notes' && method === 'POST') {
+    const text = str(payload.body, 2000)
+    if (!text) throw new ApiError('Note is required')
+    if (!can(user.plan, 'crm')) throw new ApiError('Your plan does not include private notes. Upgrade to Pro.', 403, 'plan_required')
+    const { data } = await supabase.from('lead_notes').insert({ user_id: user.id, saved_lead_id: Number(rest[1]), body: text }).select('*')
+    await supabase.from('saved_leads').update({ updated_at: new Date().toISOString() }).eq('id', Number(rest[1])).eq('user_id', user.id)
+    return { ok: true, notes: data || [] }
+  }
+  if (rest[0] === 'saved' && method === 'PATCH') {
+    const status = str(payload.status, 20)
+    if (!['new', 'contacted', 'interested', 'converted'].includes(status)) throw new ApiError('Unknown lead status')
+    if (!can(user.plan, 'crm')) throw new ApiError('Updating statuses is part of Pro. Upgrade to unlock it.', 403, 'plan_required')
+    await supabase.from('saved_leads').update({ status, updated_at: new Date().toISOString() }).eq('id', Number(rest[1])).eq('user_id', user.id)
+    return { ok: true, status }
+  }
+  if (rest[0] === 'saved' && method === 'DELETE') {
+    await supabase.from('saved_leads').delete().eq('id', Number(rest[1])).eq('user_id', user.id)
+    return { ok: true }
+  }
+  if (rest[0] === 'notes' && method === 'DELETE') {
+    await supabase.from('lead_notes').delete().eq('id', Number(rest[1])).eq('user_id', user.id)
+    return { ok: true }
+  }
+
+  if (rest[0] === 'lists' && !rest[1] && method === 'GET') return lists(user)
+  if (rest[0] === 'lists' && !rest[1] && method === 'POST') {
+    if (!can(user.plan, 'lists')) throw new ApiError('Saved lists are part of Growth. Upgrade to unlock them.', 403, 'plan_required')
+    const name = str(payload.name, 60)
+    if (!name) throw new ApiError('List name is required')
+    const { data, error } = await supabase.from('lead_lists').insert({ user_id: user.id, name }).select('*').single()
+    if (error) throw new ApiError(error.message, 500)
+    return { id: data.id, name: data.name, itemCount: 0 }
+  }
+  if (rest[0] === 'lists' && rest[2] === 'items' && rest[3] && method === 'DELETE') {
+    await supabase.from('lead_list_items').delete().eq('list_id', Number(rest[1])).eq('saved_lead_id', Number(rest[3]))
+    return { ok: true }
+  }
+  if (rest[0] === 'lists' && rest[2] === 'items' && method === 'POST') {
+    if (!can(user.plan, 'lists')) throw new ApiError('Saved lists are part of Growth.', 403, 'plan_required')
+    const savedIds = arrayOf(payload.savedIds).map(Number).filter(Number.isFinite)
+    const rows = savedIds.map((id) => ({ list_id: Number(rest[1]), saved_lead_id: id }))
+    if (rows.length) await supabase.from('lead_list_items').upsert(rows, { onConflict: 'list_id,saved_lead_id', ignoreDuplicates: true })
+    return { added: rows.length }
+  }
+  if (rest[0] === 'lists' && method === 'PATCH') {
+    await supabase.from('lead_lists').update({ name: str(payload.name, 60) }).eq('id', Number(rest[1])).eq('user_id', user.id)
+    return { ok: true }
+  }
+  if (rest[0] === 'lists' && method === 'DELETE') {
+    await supabase.from('lead_lists').delete().eq('id', Number(rest[1])).eq('user_id', user.id)
+    return { ok: true }
+  }
+
+  if (rest[0] === 'exports' && method === 'GET') {
+    const { data } = await supabase.from('exports').select('*').eq('user_id', user.id).order('id', { ascending: false }).limit(100)
+    return {
+      exports: (data || []).map((e) => ({
+        id: e.id,
+        format: e.format,
+        scope: e.scope,
+        scopeLabel: e.scope_label,
+        leadsCount: e.leads_count,
+        filename: e.filename,
+        createdAt: e.created_at,
+        provider: e.provider,
+      })),
+    }
+  }
+
+  if (rest[0] === 'billing' && rest[1] === 'checkout' && method === 'POST') {
+    throw new ApiError('Billing is not connected yet. No payment has been taken and no plan was changed.', 503, 'pending_configuration', {
+      status: 'pending_configuration',
+      plan: str(payload.plan, 20),
+      message: 'Billing is not connected yet. No payment has been taken and no plan was changed. Add the payment provider credentials to enable checkout.',
+      requiredEnv: PAYMENT_STATUS.missing,
+    })
+  }
+
+  if (rest[0] === 'billing') {
+    const { data: ledger } = await supabase.from('credit_ledger').select('*').eq('user_id', user.id).order('id', { ascending: false }).limit(25)
+    return {
+      plan: toPlan(user),
+      plans: PLAN_LIST,
+      subscription: { status: user.plan_status, current_period_end: user.trial_ends_at },
+      credits: { remaining: user.credits_remaining, included: (PLANS[user.plan] || PLANS.starter).credits },
+      ledger: (ledger || []).map((l) => ({ id: l.id, delta: l.delta, reason: l.reason, createdAt: l.created_at })),
+      payment: PAYMENT_STATUS,
+    }
+  }
+
+  if (rest[0] === 'profile' && rest[1] === 'password' && method === 'POST') {
+    const current = String(payload.currentPassword || '')
+    const next = String(payload.newPassword || '')
+    if (next.length < 8) throw new ApiError('New password must be at least 8 characters long')
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email: user.email, password: current })
+    if (signInError) throw new ApiError('Current password is incorrect')
+    const { error } = await supabase.auth.updateUser({ password: next })
+    if (error) throw new ApiError(error.message)
+    return { ok: true }
+  }
+
+  if (rest[0] === 'profile' && method === 'PATCH') {
+    const fullName = str(payload.fullName, 80)
+    if (!fullName) throw new ApiError('Full name is required')
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ full_name: fullName, company: str(payload.company, 100) || null, country: str(payload.country, 100) || null })
+      .eq('id', user.id)
+      .select('*')
+      .single()
+    if (error) throw new ApiError(error.message, 500)
+    return { user: toUser(data) }
+  }
+
+  throw new ApiError(`Unknown endpoint: ${method} ${pathname}`, 404)
+}
+
+// ─── exports with a real file download ──────────────────────────────────────
+
+export async function downloadExport(payload) {
+  const user = await profile(await currentUser())
+  const format = payload.format === 'xlsx' ? 'xlsx' : 'csv'
+  if (format === 'xlsx' && !can(user.plan, 'xlsx')) {
+    throw new ApiError('Excel export is part of Growth. Upgrade to unlock it.', 403, 'plan_required')
+  }
+
+  const { scope, label, leads } = await collectLeads(user, payload)
+  if (!leads.length) throw new ApiError('There is nothing to export for this selection.', 409)
+
+  const exportable = leads.filter((l) => l.source !== 'demo')
+  const skipped = leads.length - exportable.length
+  if (!exportable.length) {
+    throw new ApiError('The selected records are demo samples, which cannot be exported as business data. Run a live search first.', 409, 'export_not_permitted')
+  }
+
+  const rows = toExportRows(exportable)
+  const stamp = new Date().toISOString().slice(0, 10)
+  const filename = `leadatlas-${slug(label)}-${stamp}.${format}`
+
+  let blob
+  if (format === 'xlsx') {
+    const data = rows.map((r) => Object.fromEntries(COLUMNS.map(([key, header]) => [header, r[key]])))
+    const sheet = XLSX.utils.json_to_sheet(data, { header: COLUMNS.map(([, header]) => header) })
+    sheet['!cols'] = COLUMNS.map(([, header]) => ({ wch: Math.min(Math.max(header.length + 4, 14), 42) }))
+    const book = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(book, sheet, 'Leads')
+    const bytes = XLSX.write(book, { type: 'array', bookType: 'xlsx' })
+    blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  } else {
+    const header = COLUMNS.map(([, h]) => csvCell(h)).join(',')
+    const body = rows.map((r) => COLUMNS.map(([key]) => csvCell(r[key])).join(','))
+    blob = new Blob(['\uFEFF' + [header, ...body].join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' })
+  }
+
+  triggerDownload(blob, filename)
+
+  await supabase.from('exports').insert({
+    user_id: user.id,
+    format,
+    scope,
+    scope_label: label,
+    leads_count: exportable.length,
     filename,
-    count: Number(res.headers.get('x-export-count') || 0),
-    skipped: Number(res.headers.get('x-export-skipped') || 0),
+    provider: exportable[0]?.source || null,
+  })
+
+  return { filename, count: exportable.length, skipped }
+}
+
+// ─── verification helpers ───────────────────────────────────────────────────
+
+async function refreshSource(user, businessId) {
+  const { data: business } = await supabase.from('businesses').select('*').eq('id', businessId).maybeSingle()
+  if (!business) throw new ApiError('Lead not found', 404)
+  if (!['photon', 'overpass'].includes(business.source)) {
+    throw new ApiError('This lead does not come from a refreshable OpenStreetMap source')
+  }
+
+  const element = await fetchOsmElement(business.source_id)
+  if (!element) throw new ApiError('The source record could not be read from OpenStreetMap right now', 502)
+
+  const contact = contactFromTags(element.tags)
+  const found = [contact.phone && 'phone', contact.email && 'email', contact.website && 'website'].filter(Boolean)
+  const note = found.length
+    ? `Refreshed from OpenStreetMap on ${new Date().toISOString().slice(0, 10)}. Published contact details: ${found.join(', ')}.`
+    : `Refreshed from OpenStreetMap on ${new Date().toISOString().slice(0, 10)}. The source entry publishes no phone, email or website.`
+
+  const patch = {
+    phone: contact.phone || business.phone,
+    email: contact.email || business.email,
+    website: contact.website || business.website,
+    address: contact.address || business.address,
+    city: contact.city || business.city,
+    verification_status: 'source_verified',
+    verification_note: note,
+    last_verified_at: new Date().toISOString(),
+    raw_json: element.tags,
+  }
+
+  const { score, breakdown } = scoreLead({ ...business, ...patch }, {})
+  patch.quality_score = score
+  patch.score_breakdown = breakdown
+
+  const { data: updated } = await supabase.from('businesses').update(patch).eq('id', businessId).select('*').single()
+
+  return {
+    updated: { phone: patch.phone, email: patch.email, website: patch.website, address: patch.address, city: patch.city },
+    found,
+    note,
+    sourceUrl: osmObjectUrl(business.source_id),
+    sourceEditedAt: element.timestamp,
+    lead: leadFrom(updated),
   }
 }
+
+async function verifyWebsite(user, businessId) {
+  const { data: business } = await supabase.from('businesses').select('*').eq('id', businessId).maybeSingle()
+  if (!business) throw new ApiError('Lead not found', 404)
+  if (!business.website) {
+    return { checked: false, status: 'no_website', message: 'No website on file for this business.' }
+  }
+
+  // Browsers cannot read the HTTP status of a cross-origin site, so this is a
+  // reachability check: a network error means unreachable, anything else means
+  // the host answered.
+  let reachable = false
+  let message = ''
+  try {
+    await fetch(business.website, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(12000) })
+    reachable = true
+    message = `Website host answered a reachability check on ${new Date().toISOString().slice(0, 10)} (HTTP status is not readable cross-origin).`
+  } catch (err) {
+    message = `Website could not be reached: ${err.name === 'TimeoutError' ? 'request timed out' : err.message}.`
+  }
+
+  const status = reachable ? 'website_reachable' : 'website_unreachable'
+  const { score, breakdown } = scoreLead({ ...business, verification_status: status }, {})
+  const { data: updated } = await supabase
+    .from('businesses')
+    .update({ verification_status: status, verification_note: message, last_verified_at: new Date().toISOString(), quality_score: score, score_breakdown: breakdown })
+    .eq('id', businessId)
+    .select('*')
+    .single()
+
+  return { checked: true, status, httpStatus: null, message, lead: leadFrom(updated) }
+}
+
+// ─── formatting helpers used by the pages ───────────────────────────────────
 
 export const fmtDate = (iso) => {
   if (!iso) return '—'
