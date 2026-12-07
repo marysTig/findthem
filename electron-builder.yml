@@ -1,6 +1,6 @@
 appId: com.findthem.desktop
-productName: FindThem
-copyright: Copyright © 2026 FindThem
+productName: AGENT FOX
+copyright: Copyright © 2026 AGENT FOX
 
 directories:
   buildResources: build
@@ -29,7 +29,8 @@ win:
         - x64
   # electron-builder converts this PNG into a multi-size .ico for the exe.
   icon: build/icon.png
-  artifactName: ${productName}-Setup-${version}.${ext}
+  executableName: AGENT FOX
+  artifactName: AGENT FOX-Setup-${version}.${ext}
   # Code signing: set CSC_LINK (base64 .pfx) and CSC_KEY_PASSWORD before building.
   # Alternatively pass --config.win.sign using a custom sign function.
   signAndEditExecutable: true
@@ -42,10 +43,10 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: always
   createStartMenuShortcut: true
-  shortcutName: FindThem
-  uninstallDisplayName: FindThem ${version}
+  shortcutName: AGENT FOX
+  uninstallDisplayName: AGENT FOX ${version}
   deleteAppDataOnUninstall: false
-  artifactName: ${productName}-Setup-${version}.${ext}
+  artifactName: AGENT FOX-Setup-${version}.${ext}
 
 mac:
   target:
@@ -65,11 +66,11 @@ mac:
   # build with --config.mac.notarize=true (or FINDTHEM_NOTARIZE=1 in CI).
   notarize: false
   extendInfo:
-    NSCameraUsageDescription: FindThem does not use the camera.
-    NSHumanReadableCopyright: Copyright © 2026 FindThem
+    NSCameraUsageDescription: AGENT FOX does not use the camera.
+    NSHumanReadableCopyright: Copyright © 2026 AGENT FOX
 
 dmg:
-  title: FindThem ${version}
+  title: AGENT FOX ${version}
   icon: build/icon.png
   iconSize: 110
   contents:

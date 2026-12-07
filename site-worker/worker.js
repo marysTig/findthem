@@ -5,8 +5,8 @@
 // so it lives in the site's R2 bucket (FILES) and is streamed from here with
 // HTTP Range support, which keeps downloads resumable.
 
-const INSTALLER_KEY = 'downloads/FindThem-Setup-1.0.0.exe'
-const INSTALLER_NAME = 'FindThem-Setup-1.0.0.exe'
+const INSTALLER_KEY = 'downloads/AGENT FOX-Setup-1.0.0.exe'
+const INSTALLER_NAME = 'AGENT FOX-Setup-1.0.0.exe'
 const INSTALLER_TYPE = 'application/vnd.microsoft.portable-executable'
 
 const json = (data, status = 200) =>

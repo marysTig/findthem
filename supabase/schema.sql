@@ -131,6 +131,30 @@ create index if not exists idx_businesses_cat on public.businesses(category_key)
 create index if not exists idx_saved_user on public.saved_leads(user_id);
 create index if not exists idx_searches_user on public.searches(user_id);
 
+-- ─── privileges ────────────────────────────────────────────────────────────
+-- RLS decides which rows a user may touch; GRANT decides whether the PostgREST
+-- roles may reach the table at all. Without these, every query fails with
+-- 42501 "permission denied for table ...".
+grant usage on schema public to anon, authenticated;
+
+grant select, insert, update, delete on
+  public.profiles,
+  public.businesses,
+  public.searches,
+  public.search_businesses,
+  public.saved_leads,
+  public.lead_lists,
+  public.lead_list_items,
+  public.lead_notes,
+  public.exports
+  to authenticated;
+
+-- the credit ledger is append-only from the app's point of view
+-- (rows are written by spend_credits / the signup trigger, both SECURITY DEFINER)
+grant select on public.credit_ledger to authenticated;
+
+grant usage, select on all sequences in schema public to authenticated;
+
 -- ─── row level security ──────────────────────────────────────────────────────
 alter table public.profiles         enable row level security;
 alter table public.businesses       enable row level security;

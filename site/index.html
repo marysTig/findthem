@@ -3,163 +3,441 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Download FindThem — desktop B2B prospecting</title>
-    <meta name="description" content="Download FindThem for Windows or macOS. Find real business leads from OpenStreetMap, score them, organize them and export them." />
+    <title>AGENT FOX — desktop B2B prospecting, built for people who actually call</title>
+    <meta name="description" content="AGENT FOX is a native desktop app for B2B prospecting: search real businesses from OpenStreetMap, score every lead, run your pipeline and export to CSV or Excel." />
+    <meta name="theme-color" content="#08070a" />
     <style>
       :root {
-        --charcoal-900: #0a0906;
-        --charcoal-800: #14120a;
-        --charcoal-700: #1f1c12;
-        --line: rgba(212, 168, 67, 0.12);
-        --text: #f0ead6;
-        --muted: #b8a88a;
-        --gold: #d4a843;
-        --gold-bright: #f0c040;
-        --gold-dim: #a07828;
-        --charcoal: #1a1a1a;
-        --green: #34d399;
+        --bg: #08070a;
+        --bg-2: #0d0b08;
+        --panel: rgba(255, 255, 255, 0.024);
+        --panel-strong: rgba(255, 255, 255, 0.045);
+        --line: rgba(230, 182, 76, 0.14);
+        --line-strong: rgba(230, 182, 76, 0.32);
+        --gold: #e6b64c;
+        --gold-2: #f8dd97;
+        --gold-deep: #a97b23;
+        --text: #f4eedf;
+        --muted: #a99a7d;
+        --green: #4ade80;
+        --radius: 20px;
+        --shadow: 0 40px 110px rgba(0, 0, 0, 0.55);
         color-scheme: dark;
       }
       * { box-sizing: border-box; }
-      html, body { margin: 0; padding: 0; }
+      html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
       body {
-        background: radial-gradient(120% 90% at 15% -10%, #2a2210 0%, #14120a 45%, #0a0906 100%);
+        margin: 0;
+        background: var(--bg);
         color: var(--text);
-        font-family: "Segoe UI", -apple-system, Inter, system-ui, sans-serif;
+        font-family: "Segoe UI Variable Display", "Segoe UI", Inter, -apple-system, system-ui, sans-serif;
+        line-height: 1.6;
         -webkit-font-smoothing: antialiased;
-        line-height: 1.55;
+        overflow-x: hidden;
       }
-      a { color: #e8c96a; }
-      .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-      header.nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
-      .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
-      .mark { display: inline-flex; align-items: center; }
-      .mark img { height: 48px; width: auto; border-radius: 10px; }
-      .brand strong { font-size: 19px; letter-spacing: -0.3px; }
-      .brand small { display: block; font-size: 11px; color: var(--muted); letter-spacing: 0.4px; text-transform: uppercase; }
-      .nav-links { display: flex; gap: 22px; font-size: 13.5px; }
-      .nav-links a { color: var(--muted); text-decoration: none; }
-      .nav-links a:hover { color: var(--text); }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -2;
+        background:
+          radial-gradient(90% 60% at 12% -12%, #32260d 0%, transparent 62%),
+          radial-gradient(70% 50% at 92% 4%, #241d10 0%, transparent 60%),
+          linear-gradient(180deg, #0b0a08 0%, var(--bg) 42%, #060608 100%);
+      }
+      a { color: var(--gold-2); text-decoration: none; }
+      a:hover { color: #fff3cf; }
+      img { max-width: 100%; }
+      .wrap { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 26px; }
+      .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-      .hero { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 48px; align-items: center; padding: 44px 0 18px; }
+      /* ── ambience ─────────────────────────────────────────── */
+      .orbs { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+      .orb { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.5; }
+      .orb-a { width: 520px; height: 520px; left: -160px; top: -120px; background: rgba(212, 168, 67, 0.28); }
+      .orb-b { width: 460px; height: 460px; right: -140px; top: 180px; background: rgba(150, 105, 30, 0.22); }
+      .orb-c { width: 620px; height: 620px; left: 35%; bottom: -380px; background: rgba(120, 88, 24, 0.18); }
+
+      /* ── header ───────────────────────────────────────────── */
+      .site-header {
+        position: sticky; top: 0; z-index: 60;
+        background: rgba(8, 7, 10, 0.6);
+        backdrop-filter: blur(16px) saturate(140%);
+        -webkit-backdrop-filter: blur(16px) saturate(140%);
+        border-bottom: 1px solid transparent;
+        transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+      }
+      .site-header.scrolled {
+        background: rgba(8, 7, 10, 0.86);
+        border-bottom-color: var(--line);
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      }
+      .header-inner { display: flex; align-items: center; gap: 28px; height: 74px; }
+      .brand { display: flex; align-items: center; gap: 12px; color: var(--text); }
+      .brand img { height: 38px; width: auto; border-radius: 10px; box-shadow: 0 6px 18px rgba(212, 168, 67, 0.22); }
+      .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+      .brand-text strong { font-size: 17px; letter-spacing: -0.02em; }
+      .brand-text small { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+      .nav { display: flex; align-items: center; gap: 26px; margin-left: auto; font-size: 13.5px; }
+      .nav a { color: var(--muted); transition: color 0.18s ease; }
+      .nav a:hover { color: var(--text); }
+      .header-cta { display: inline-flex; }
+
+      /* ── buttons ──────────────────────────────────────────── */
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+        border-radius: 12px; padding: 12px 18px; font-size: 14px; font-weight: 600;
+        border: 1px solid transparent; cursor: pointer; transition: transform 0.16s ease, box-shadow 0.2s ease, background 0.2s ease;
+        white-space: nowrap;
+      }
+      .btn-primary {
+        color: #1a1206;
+        background: linear-gradient(135deg, var(--gold-2), var(--gold) 45%, #c58f2d);
+        box-shadow: 0 14px 34px rgba(212, 168, 67, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+      }
+      .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 20px 44px rgba(212, 168, 67, 0.38); color: #120d04; }
+      .btn-ghost {
+        color: var(--text); background: rgba(255, 255, 255, 0.035);
+        border-color: var(--line-strong);
+      }
+      .btn-ghost:hover { background: rgba(255, 255, 255, 0.07); transform: translateY(-2px); color: #fff; }
+      .btn-sm { padding: 9px 14px; font-size: 13px; border-radius: 10px; }
+
+      /* ── hero ─────────────────────────────────────────────── */
+      .hero { position: relative; padding: 66px 0 0; }
+      .hero-grid { display: grid; grid-template-columns: 1.02fr 0.98fr; gap: 56px; align-items: center; }
       .eyebrow {
-        display: inline-flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: 0.7px;
-        text-transform: uppercase;         color: #f0c040; background: rgba(212, 168, 67, 0.14);
-        border: 1px solid rgba(212, 168, 67, 0.32); padding: 6px 12px; border-radius: 999px;
+        display: inline-flex; align-items: center; gap: 9px;
+        font-size: 11.5px; letter-spacing: 0.14em; text-transform: uppercase;
+        color: var(--gold-2); background: rgba(212, 168, 67, 0.09);
+        border: 1px solid var(--line-strong); border-radius: 999px; padding: 7px 14px;
       }
-      h1 { font-size: 52px; line-height: 1.06; letter-spacing: -1.8px; margin: 20px 0 16px; font-weight: 700; }
-      h1 .grad { background: linear-gradient(100deg, #f0c040, #d4a843); -webkit-background-clip: text; background-clip: text; color: transparent; }
-      .lede { font-size: 16.5px; color: #d4c4a0; max-width: 560px; }
-
-      .downloads { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 28px 0 14px; max-width: 600px; }
+      .eyebrow b { color: #fff6dd; font-weight: 700; letter-spacing: 0.06em; }
+      h1 {
+        margin: 22px 0 18px;
+        font-size: clamp(38px, 5.2vw, 66px);
+        line-height: 1.02; letter-spacing: -0.035em; font-weight: 700;
+        text-wrap: balance;
+      }
+      h1 .grad {
+        background: linear-gradient(96deg, #fff1c4 0%, var(--gold-2) 34%, var(--gold) 68%, #b98a2b 100%);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+      }
+      .lede { font-size: 17px; color: #cdbd9b; max-width: 545px; margin: 0 0 30px; }
+      .downloads { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 560px; }
       .btn-dl {
-        display: flex; align-items: center; gap: 14px; text-decoration: none; color: #fff;
-        padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.14);
-        background: linear-gradient(135deg, #d4a843, #a07828);
-        box-shadow: 0 18px 40px rgba(212, 168, 67, 0.32);
-        transition: transform 0.15s ease, box-shadow 0.15s ease;
+        display: flex; align-items: center; gap: 13px; padding: 15px 17px; border-radius: 14px;
+        color: #fff; text-decoration: none;
+        transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
       }
-      .btn-dl:hover { transform: translateY(-2px); box-shadow: 0 22px 46px rgba(212, 168, 67, 0.42); }
-      .btn-dl.alt { background: linear-gradient(135deg, #2a2210, #1a1a1a); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35); border-color: rgba(212, 168, 67, 0.3); }
-      .btn-dl b { display: block; font-size: 15.5px; letter-spacing: -0.2px; }
-      .btn-dl span { display: block; font-size: 11.5px; opacity: 0.82; }
-      .btn-dl.disabled { opacity: 0.55; cursor: not-allowed; filter: grayscale(0.4); }
-      .btn-dl svg { flex: 0 0 auto; }
-
-      .meta { display: flex; flex-wrap: wrap; gap: 10px 22px; font-size: 12.5px; color: var(--muted); }
-      .meta b { color: #dbe6fb; font-weight: 600; }
-      .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); display: inline-block; margin-right: 7px; }
-
-      .shot-card {
-        border: 1px solid rgba(212, 168, 67, 0.18); border-radius: 14px; overflow: hidden;
-        background: linear-gradient(180deg, rgba(212,168,67,0.05), rgba(255,255,255,0.01));
-        box-shadow: 0 40px 100px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(212,168,67,0.08);
+      .btn-dl.win {
+        background: linear-gradient(140deg, var(--gold-2) 0%, var(--gold) 48%, #b3812a 100%);
+        color: #1b1305; border: 1px solid rgba(255, 255, 255, 0.32);
+        box-shadow: 0 18px 40px rgba(212, 168, 67, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.55);
       }
-      .shot-card .bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: rgba(212,168,67,0.03); }
-      .shot-card .bar i { width: 11px; height: 11px; border-radius: 50%; display: block; }
-      .shot-card .bar i:nth-child(1) { background: #ff5f57; }
-      .shot-card .bar i:nth-child(2) { background: #febc2e; }
-      .shot-card .bar i:nth-child(3) { background: #28c840; }
-      .shot-card .bar .title { margin-left: 8px; font-size: 12px; color: var(--muted); }
-      .shot-card img { display: block; width: 100%; height: auto; }
+      .btn-dl.mac {
+        background: rgba(255, 255, 255, 0.04); color: var(--text);
+        border: 1px solid var(--line-strong);
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+      }
+      .btn-dl:hover { transform: translateY(-2px); }
+      .btn-dl.win:hover { box-shadow: 0 24px 54px rgba(212, 168, 67, 0.42); color: #1b1305; }
+      .btn-dl.mac:hover { border-color: rgba(240, 192, 64, 0.5); background: rgba(255, 255, 255, 0.07); color: #fff; }
+      .btn-dl b { display: block; font-size: 14.5px; letter-spacing: -0.01em; }
+      .btn-dl span span { display: block; font-size: 11px; opacity: 0.78; margin-top: 2px; }
+      .btn-dl svg { flex: none; }
+      .btn-dl.disabled { opacity: 0.5; filter: grayscale(0.5); cursor: not-allowed; transform: none; }
+      .hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 22px; font-size: 12.5px; color: var(--muted); }
+      .hero-meta .live { display: inline-flex; align-items: center; gap: 7px; }
+      .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.16); }
+      .note { font-size: 12.5px; color: var(--muted); margin: 14px 0 0; max-width: 560px; }
 
-      section { padding: 56px 0; border-top: 1px solid var(--line); margin-top: 34px; }
-      h2 { font-size: 26px; letter-spacing: -0.6px; margin: 0 0 8px; }
-      .sub { color: var(--muted); margin: 0 0 26px; font-size: 14.5px; }
-      .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-      .card { background: rgba(212, 168, 67, 0.03); border: 1px solid var(--line); border-radius: 14px; padding: 20px; transition: border-color 0.2s ease, background 0.2s ease; }
-      .card:hover { border-color: rgba(212, 168, 67, 0.25); background: rgba(212, 168, 67, 0.06); }
-      .card h3 { margin: 0 0 6px; font-size: 15px; letter-spacing: -0.2px; color: var(--text); }
-      .card p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
-      .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-      .shots figure { margin: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #14120a; }
-      .shots img { display: block; width: 100%; height: auto; }
-      .shots figcaption { font-size: 12px; color: var(--muted); padding: 9px 12px; border-top: 1px solid var(--line); }
-      .steps { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
-      .step { border: 1px solid var(--line); border-radius: 14px; padding: 18px; background: rgba(212, 168, 67, 0.03); }
-      .step h3 { margin: 0 0 10px; font-size: 15px; }
-      .step ol { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; }
-      .step li { margin-bottom: 6px; }
-      .req { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-      .req ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; }
-      .req li { margin-bottom: 5px; }
-      code { background: rgba(212, 168, 67, 0.12); padding: 1px 6px; border-radius: 6px; font-size: 12px; }
-      footer { padding: 48px 0 32px; color: #8a7a5a; font-size: 12.5px; border-top: 1px solid var(--line); margin-top: 56px; }
-      footer .foot-grid { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
-      footer .foot-col { display: flex; flex-direction: column; gap: 6px; }
-      footer .foot-col strong { color: var(--text); font-size: 13px; margin-bottom: 4px; }
-      footer .foot-col a { color: var(--muted); text-decoration: none; font-size: 12.5px; }
-      footer .foot-col a:hover { color: var(--gold); }
-      footer .foot-bottom { border-top: 1px solid var(--line); padding-top: 16px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 11.5px; }
-      .note { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
-      .trust-bar { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 16px; font-size: 12px; color: var(--muted); }
-      .trust-bar span { display: inline-flex; align-items: center; gap: 6px; }
-      .trust-bar svg { color: var(--gold); flex: none; }
-      .badge { display: inline-block; font-size: 11px; letter-spacing: 0.4px; text-transform: uppercase; color: #f0c040; border: 1px solid rgba(240, 192, 64, 0.4); background: rgba(240, 192, 64, 0.1); border-radius: 999px; padding: 3px 9px; }
-      @media (max-width: 900px) {
-        .hero { grid-template-columns: 1fr; gap: 26px; }
-        .grid-3, .shots, .steps, .req { grid-template-columns: 1fr; }
-        h1 { font-size: 34px; }
+      /* hero visual */
+      .hero-visual { position: relative; }
+      .hero-visual::before {
+        content: ""; position: absolute; inset: 4% -8% -12% 6%;
+        background: radial-gradient(60% 60% at 50% 45%, rgba(230, 182, 76, 0.28), transparent 72%);
+        filter: blur(30px); z-index: 0;
+      }
+      .app-window {
+        position: relative; z-index: 1;
+        border-radius: 16px; overflow: hidden;
+        border: 1px solid rgba(230, 182, 76, 0.24);
+        background: #100e0a;
+        box-shadow: var(--shadow), 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 90px rgba(212, 168, 67, 0.14);
+        transform: perspective(1600px) rotateY(-7deg) rotateX(2.5deg) translateZ(0);
+        animation: float 9s ease-in-out infinite;
+      }
+      @keyframes float {
+        0%, 100% { transform: perspective(1600px) rotateY(-7deg) rotateX(2.5deg) translateY(0); }
+        50% { transform: perspective(1600px) rotateY(-5deg) rotateX(1.5deg) translateY(-9px); }
+      }
+      .app-bar { display: flex; align-items: center; gap: 7px; padding: 11px 14px; border-bottom: 1px solid rgba(230, 182, 76, 0.12); background: rgba(255, 255, 255, 0.02); }
+      .app-bar i { width: 9px; height: 9px; border-radius: 50%; }
+      .app-bar i:nth-child(1) { background: #ff5f57; }
+      .app-bar i:nth-child(2) { background: #febc2e; }
+      .app-bar i:nth-child(3) { background: #28c840; }
+      .app-bar span { margin-left: 8px; font-size: 11px; color: var(--muted); letter-spacing: 0.02em; }
+      .app-window img { display: block; width: 100%; height: auto; }
+      .chip {
+        position: absolute; z-index: 2; display: flex; align-items: center; gap: 9px;
+        padding: 10px 13px; border-radius: 12px; font-size: 11.5px; color: #f0e4c6;
+        background: rgba(14, 12, 8, 0.9); border: 1px solid var(--line-strong);
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5); backdrop-filter: blur(8px);
+      }
+      .chip svg { color: var(--gold); flex: none; }
+      .chip b { display: block; color: #fff6e2; font-size: 12px; }
+      .chip small { color: var(--muted); font-size: 10.5px; }
+      .chip-1 { left: -22px; top: 56%; animation: bob 7s ease-in-out infinite; }
+      .chip-2 { right: -16px; bottom: 12%; animation: bob 8.5s ease-in-out infinite reverse; }
+      @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-11px); } }
+
+      /* spec strip */
+      .spec-strip {
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
+        margin-top: 64px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.018), transparent);
+      }
+      .spec { padding: 20px 22px; border-left: 1px solid var(--line); }
+      .spec:first-child { border-left: 0; }
+      .spec small { display: block; font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+      .spec strong { font-size: 15px; letter-spacing: -0.01em; color: #f7efd9; }
+
+      /* ── sections ─────────────────────────────────────────── */
+      .section { padding: 92px 0 0; }
+      .section-head { max-width: 640px; margin-bottom: 34px; }
+      .kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); }
+      .kicker::before { content: ""; width: 22px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold)); }
+      h2 { font-size: clamp(27px, 3.4vw, 40px); line-height: 1.1; letter-spacing: -0.03em; margin: 14px 0 12px; text-wrap: balance; }
+      .section-head p { margin: 0; color: var(--muted); font-size: 15px; }
+
+      /* bento */
+      .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+      .tile {
+        position: relative; grid-column: span 2;
+        padding: 24px; border-radius: var(--radius);
+        border: 1px solid var(--line);
+        background:
+          radial-gradient(120% 120% at 0% 0%, rgba(230, 182, 76, 0.07), transparent 52%),
+          var(--panel);
+        transition: border-color 0.22s ease, transform 0.22s ease, background 0.22s ease;
+        overflow: hidden;
+      }
+      .tile:hover { border-color: var(--line-strong); transform: translateY(-3px); background-color: var(--panel-strong); }
+      .tile.wide { grid-column: span 3; }
+      .icon-badge {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 40px; height: 40px; border-radius: 12px; color: var(--gold-2);
+        background: linear-gradient(150deg, rgba(240, 192, 64, 0.18), rgba(240, 192, 64, 0.04));
+        border: 1px solid var(--line-strong); margin-bottom: 16px;
+      }
+      .tile h3 { margin: 0 0 8px; font-size: 16px; letter-spacing: -0.01em; color: #fbf3e0; }
+      .tile p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.65; }
+      .tile .tail { margin-top: 16px; }
+      .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+      .tag {
+        font-size: 10.5px; letter-spacing: 0.04em; color: #e9d9ae;
+        background: rgba(230, 182, 76, 0.1); border: 1px solid rgba(230, 182, 76, 0.22);
+        border-radius: 999px; padding: 3px 9px;
+      }
+      .score-visual { margin-top: 18px; }
+      .score-track {
+        position: relative; height: 6px; border-radius: 999px; overflow: hidden;
+        background: rgba(255, 255, 255, 0.07);
+      }
+      .score-track span {
+        position: absolute; inset: 0 32% 0 0;
+        background: linear-gradient(90deg, #7a5a18, var(--gold) 62%, var(--gold-2));
+        border-radius: 999px;
+      }
+      .score-ends { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: 0.1em; color: #7d7059; margin-top: 7px; text-transform: uppercase; }
+
+      /* screens */
+      .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .shot {
+        margin: 0; border-radius: var(--radius); overflow: hidden;
+        border: 1px solid var(--line); background: #0f0d09;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+        transition: border-color 0.22s ease, transform 0.22s ease;
+      }
+      .shot:hover { border-color: var(--line-strong); transform: translateY(-3px); }
+      .shot .frame-bar { display: flex; align-items: center; gap: 6px; padding: 9px 13px; border-bottom: 1px solid var(--line); background: rgba(255, 255, 255, 0.02); }
+      .shot .frame-bar i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); }
+      .shot .frame-bar i:first-child { background: rgba(255, 111, 97, 0.75); }
+      .shot .frame-bar i:nth-child(2) { background: rgba(254, 188, 46, 0.75); }
+      .shot .frame-bar i:nth-child(3) { background: rgba(40, 200, 64, 0.6); }
+      .shot img { display: block; width: 100%; height: auto; }
+      .shot figcaption { padding: 12px 15px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); }
+      .shot figcaption b { color: #f2e6c8; font-weight: 600; display: block; margin-bottom: 2px; font-size: 13px; }
+
+      /* install */
+      .install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .panel {
+        border-radius: var(--radius); border: 1px solid var(--line);
+        background: var(--panel); padding: 26px;
+      }
+      .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+      .panel-head h3 { margin: 0; font-size: 17px; letter-spacing: -0.01em; }
+      .pill {
+        font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase;
+        padding: 4px 10px; border-radius: 999px; color: var(--gold-2);
+        border: 1px solid var(--line-strong); background: rgba(230, 182, 76, 0.09);
+      }
+      .pill.neutral { color: var(--muted); border-color: rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04); }
+      ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+      ol.steps li {
+        position: relative; counter-increment: s; padding-left: 38px; margin-bottom: 14px;
+        color: var(--muted); font-size: 13.5px; line-height: 1.6;
+      }
+      ol.steps li::before {
+        content: counter(s); position: absolute; left: 0; top: -1px;
+        width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center;
+        font-size: 11.5px; font-weight: 700; color: var(--gold-2);
+        background: rgba(230, 182, 76, 0.1); border: 1px solid var(--line-strong);
+      }
+      ol.steps li b { color: #f0e5c9; font-weight: 600; }
+      ol.steps li:last-child { margin-bottom: 0; }
+      code {
+        font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+        font-size: 11.5px; color: #f4e6bf;
+        background: rgba(230, 182, 76, 0.12); border-radius: 6px; padding: 1px 6px;
+      }
+      .callout {
+        display: flex; gap: 14px; align-items: flex-start; margin-top: 16px;
+        padding: 20px 22px; border-radius: var(--radius);
+        border: 1px solid var(--line-strong);
+        background: linear-gradient(140deg, rgba(230, 182, 76, 0.1), rgba(230, 182, 76, 0.02));
+      }
+      .callout svg { color: var(--gold); flex: none; margin-top: 3px; }
+      .callout p { margin: 0; font-size: 13px; line-height: 1.7; color: #cbbe9f; }
+      .callout b { color: #fdf3d6; }
+      .req-row { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 18px; font-size: 12.5px; color: var(--muted); }
+      .req-row span { display: inline-flex; align-items: center; gap: 8px; }
+      .req-row svg { color: var(--gold-deep); flex: none; }
+
+      /* faq */
+      .faq { display: grid; grid-template-columns: 0.62fr 1fr; gap: 42px; align-items: start; }
+      details.qa {
+        border-bottom: 1px solid var(--line); padding: 16px 0;
+      }
+      details.qa summary {
+        display: flex; align-items: center; justify-content: space-between; gap: 16px;
+        cursor: pointer; list-style: none; font-size: 14.5px; color: #f5ecd7; font-weight: 550;
+      }
+      details.qa summary::-webkit-details-marker { display: none; }
+      details.qa summary::after {
+        content: "+"; flex: none; width: 22px; height: 22px; display: grid; place-items: center;
+        border-radius: 7px; border: 1px solid var(--line-strong); color: var(--gold);
+        font-size: 14px; line-height: 1; transition: transform 0.2s ease, background 0.2s ease;
+      }
+      details.qa[open] summary::after { content: "−"; background: rgba(230, 182, 76, 0.12); }
+      details.qa p { margin: 12px 0 0; font-size: 13.5px; color: var(--muted); line-height: 1.7; max-width: 62ch; }
+
+      /* footer */
+      footer { margin-top: 96px; border-top: 1px solid var(--line); background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.45)); }
+      .foot-inner { padding: 46px 0 30px; display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 34px; }
+      .foot-brand { display: flex; flex-direction: column; gap: 10px; }
+      .foot-brand .brand img { height: 34px; }
+      .foot-brand p { margin: 0; font-size: 12.5px; color: var(--muted); max-width: 300px; }
+      .foot-col { display: flex; flex-direction: column; gap: 8px; }
+      .foot-col strong { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #8d7f64; margin-bottom: 4px; }
+      .foot-col a { font-size: 12.5px; color: var(--muted); }
+      .foot-col a:hover { color: var(--gold-2); }
+      .foot-bottom {
+        border-top: 1px solid var(--line); padding: 18px 0 30px;
+        display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+        font-size: 11.5px; color: #7d7159;
+      }
+
+      /* reveal */
+      .reveal { opacity: 0; transform: translateY(18px); }
+      .reveal.in { opacity: 1; transform: none; transition: opacity 0.7s cubic-bezier(0.22, 0.7, 0.25, 1), transform 0.7s cubic-bezier(0.22, 0.7, 0.25, 1); }
+
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        .app-window, .chip-1, .chip-2 { animation: none; }
+        .reveal { opacity: 1; transform: none; }
+        .tile:hover, .shot:hover, .btn-dl:hover, .btn-primary:hover, .btn-ghost:hover { transform: none; }
+      }
+
+      @media (max-width: 1040px) {
+        .hero-grid { grid-template-columns: 1fr; gap: 40px; }
+        .hero-visual { max-width: 720px; }
+        .chip-1 { left: -8px; }
+        .chip-2 { right: -4px; }
+        .spec-strip { grid-template-columns: 1fr 1fr; }
+        .spec:nth-child(3) { border-left: 0; border-top: 1px solid var(--line); }
+        .spec:nth-child(4) { border-top: 1px solid var(--line); }
+        .faq { grid-template-columns: 1fr; gap: 22px; }
+      }
+      @media (max-width: 820px) {
+        .nav { display: none; }
+        .header-inner { height: 64px; }
+        .hero { padding-top: 44px; }
+        .section { padding-top: 68px; }
+        .bento { grid-template-columns: 1fr 1fr; }
+        .tile, .tile.wide { grid-column: span 1; }
+        .gallery, .install-grid { grid-template-columns: 1fr; }
+        .foot-inner { grid-template-columns: 1fr 1fr; }
+        .foot-brand { grid-column: 1 / -1; }
+        .chip-1, .chip-2 { display: none; }
+      }
+      @media (max-width: 560px) {
+        .wrap { padding: 0 18px; }
         .downloads { grid-template-columns: 1fr; }
+        .bento { grid-template-columns: 1fr; }
+        .spec-strip { grid-template-columns: 1fr; }
+        .spec { border-left: 0; }
+        .spec + .spec { border-top: 1px solid var(--line); }
+        .panel, .tile { padding: 20px; }
+        h1 { font-size: 34px; }
       }
     </style>
   </head>
   <body>
-    <div class="wrap">
-      <header class="nav">
-        <a class="brand" href="#top">
-          <span class="mark">
-            <img src="logo.png" alt="FindThem logo" />
-          </span>
-          <span><strong>FindThem</strong><small>Desktop prospecting</small></span>
+    <div class="orbs" aria-hidden="true">
+      <span class="orb orb-a"></span>
+      <span class="orb orb-b"></span>
+      <span class="orb orb-c"></span>
+    </div>
+
+    <header class="site-header" id="siteHeader">
+      <div class="wrap header-inner">
+        <a class="brand" href="#top" aria-label="AGENT FOX home">
+          <img src="logo.png" alt="" width="38" height="38" />
+          <span class="brand-text"><strong>AGENT FOX</strong><small>Desktop prospecting</small></span>
         </a>
-        <nav class="nav-links">
+        <nav class="nav" aria-label="Sections">
+          <a href="#features">Features</a>
           <a href="#screens">Screenshots</a>
           <a href="#install">Install</a>
-          <a href="#requirements">Requirements</a>
+          <a href="#faq">FAQ</a>
         </nav>
-      </header>
+        <a class="btn btn-primary btn-sm header-cta" href="#download">Download</a>
+      </div>
+    </header>
 
-      <main id="top">
-        <div class="hero">
-          <div>
-            <span class="eyebrow"><span class="dot"></span> Version <b id="version">1.0.0</b> · desktop edition</span>
-            <h1>Find your next customers, <span class="grad">right from your desktop.</span></h1>
+    <main id="top">
+      <section class="hero">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <span class="eyebrow"><span class="pulse"></span> Version <b id="version">1.0.0</b> · Windows &amp; macOS</span>
+            <h1>Prospecting that runs <span class="grad">on your desktop.</span></h1>
             <p class="lede">
-              FindThem is a native desktop application for B2B prospecting. Search real businesses by country and
-              category, qualify every lead with a transparent score, keep your pipeline in lists, and export to CSV or
-              Excel — all from an app installed on your computer, not a browser tab.
+              AGENT FOX is a native app for B2B prospecting. Search real businesses by country, region and
+              category, qualify every lead with a score you can explain, and work your pipeline without
+              another browser tab.
             </p>
 
-            <div class="downloads">
-              <a class="btn-dl" id="dl-win" href="downloads/FindThem-Setup-1.0.0.exe" download>
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <div class="downloads" id="download">
+              <a class="btn-dl win" id="dl-win" href="downloads/AGENT%20FOX-Setup-1.0.0.exe" download="AGENT FOX-Setup-1.0.0.exe">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path d="M3 5.6 10.2 4.5v7H3V5.6ZM11.4 4.3 21 3v8.5h-9.6V4.3ZM3 12.6h7.2v7L3 18.4v-5.8ZM11.4 12.6H21V21l-9.6-1.3v-7.1Z" fill="currentColor" />
                 </svg>
                 <span><b>Download for Windows</b><span id="win-meta">Windows 10 / 11 · 64-bit installer</span></span>
               </a>
-              <a class="btn-dl alt" id="dl-mac" href="downloads/FindThem-1.0.0-arm64.dmg" download>
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <a class="btn-dl mac" id="dl-mac" href="downloads/FindThem-1.0.0-arm64.dmg" download>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M16.4 12.7c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-3-.8-1.5 0-2.9.9-3.7 2.3-1.6 2.8-.4 6.9 1.1 9.1.8 1.1 1.7 2.3 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.2 0 2.1-1.1 2.9-2.2.9-1.3 1.3-2.5 1.3-2.6-.1 0-2.8-1.1-2.8-3.8ZM14.3 5.6c.6-.8 1.1-1.9 1-3-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2-.5 2.7-1.3Z" />
                 </svg>
                 <span><b>Download for macOS</b><span id="mac-meta">Apple silicon · .dmg</span></span>
@@ -167,125 +445,264 @@
             </div>
             <p class="note" id="mac-note" hidden></p>
 
-            <div class="meta">
-              <span><span class="dot"></span><b id="win-size">—</b> Windows installer</span>
+            <div class="hero-meta">
+              <span class="live"><span class="pulse"></span><b id="win-size">—</b> installer</span>
               <span><a href="downloads/SHA256SUMS.txt" download>SHA-256 checksums</a></span>
-              <span>Offline-capable · HTTPS only</span>
-            </div>
-
-            <div class="trust-bar">
-              <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Secure by design</span>
-              <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> No browser required</span>
-              <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> Real business data</span>
+              <span>No account needed to browse the app</span>
             </div>
           </div>
 
-                      <div class="shot-card">
-            <div class="bar"><i></i><i></i><i></i><span class="title">FindThem — Dashboard</span></div>
-            <img src="screenshots/desktop-dashboard.png" alt="FindThem dashboard showing discovery statistics and recent searches" />
+          <div class="hero-visual">
+            <figure class="app-window">
+              <div class="app-bar"><i></i><i></i><i></i><span>AGENT FOX — Dashboard</span></div>
+              <img src="screenshots/desktop-dashboard.png" alt="AGENT FOX dashboard with discovery statistics and recent searches" width="1280" height="800" />
+            </figure>
+            <div class="chip chip-1">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <span><b>Live business data</b><small>OpenStreetMap · ODbL</small></span>
+            </div>
+            <div class="chip chip-2">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg>
+              <span><b>CSV &amp; Excel</b><small>with licence column</small></span>
+            </div>
           </div>
         </div>
 
-        <section id="screens">
-          <h2>Built like a desktop tool, not a web page</h2>
-          <p class="sub">Native window chrome, keyboard shortcuts, instant local navigation and a session that survives restarts.</p>
-          <div class="shots">
-            <figure><img src="screenshots/desktop-login.png" alt="FindThem sign-in window" /><figcaption>Secure sign-in with a session kept in the OS keychain</figcaption></figure>
-            <figure><img src="screenshots/desktop-search.png" alt="Lead discovery form with country, city and category filters" /><figcaption>Country, region, city and category search against live business data</figcaption></figure>
-            <figure><img src="screenshots/desktop-leads.png" alt="Saved prospects table with lead scores" /><figcaption>Saved prospects, statuses, lists and exports</figcaption></figure>
-            <figure><img src="screenshots/desktop-dashboard.png" alt="FindThem dashboard" /><figcaption>Dashboard with credits, discovery stats and recent activity</figcaption></figure>
+        <div class="wrap">
+          <div class="spec-strip reveal">
+            <div class="spec"><small>Discovery</small><strong>Country · region · city</strong></div>
+            <div class="spec"><small>Qualification</small><strong>0–100 lead score</strong></div>
+            <div class="spec"><small>Pipeline</small><strong>Lists, notes, statuses</strong></div>
+            <div class="spec"><small>Output</small><strong>CSV &amp; XLSX</strong></div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section>
-          <h2>What you can do in the app</h2>
-          <p class="sub">The full prospecting workflow, in one installed application.</p>
-          <div class="grid-3">
-            <div class="card"><h3>Live business search</h3><p>Query by country, region, city and category. Results come from real OpenStreetMap business records, never invented rows.</p></div>
-            <div class="card"><h3>Explainable lead scores</h3><p>Every lead gets a 0–100 score built from verifiable signals: phone, email, website, completeness and source.</p></div>
-            <div class="card"><h3>Pipeline tracking</h3><p>Save prospects, group them into lists, add notes and move them through new → contacted → interested → converted.</p></div>
-            <div class="card"><h3>CSV &amp; Excel export</h3><p>Export any selection or list with a licence column, so you always know where each record came from.</p></div>
-            <div class="card"><h3>Account synced online</h3><p>Your account, credits, saved leads and lists live on your FindThem server, so a second computer sees the same data.</p></div>
-            <div class="card"><h3>Secure by design</h3><p>API keys stay on the server. The app never stores credentials in plain text and talks to your backend over HTTPS.</p></div>
+      <section class="section" id="features">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <span class="kicker">The workflow</span>
+            <h2>Everything a prospecting day needs, in one window.</h2>
+            <p>Search, qualify, save, work the pipeline, export. No tab juggling, no copy-paste between tools.</p>
           </div>
-        </section>
 
-        <section id="install">
-          <h2>Installation</h2>
-          <p class="sub">Two minutes, no browser involved.</p>
-          <div class="steps">
-            <div class="step">
-              <h3>Windows 10 / 11</h3>
-              <ol>
-                <li>Click <b>Download for Windows</b> and run <code>FindThem-Setup-1.0.0.exe</code>.</li>
-                <li>This build is not code-signed yet, so SmartScreen may show <b>Unknown publisher</b>: choose <b>More info → Run anyway</b>. Signed installers come from the release workflow.</li>
-                <li>Pick an install folder, then launch <b>FindThem</b> from the Start menu or desktop shortcut.</li>
-                <li>Uninstall any time from <b>Settings → Apps → FindThem</b>.</li>
+          <div class="bento">
+            <article class="tile wide reveal">
+              <span class="icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              </span>
+              <h3>Live business search</h3>
+              <p>Pick a country, narrow to a region or a city, add a category. Results are real OpenStreetMap business records — never invented rows, never scraped inboxes.</p>
+              <div class="tail tags">
+                <span class="tag">Photon API</span><span class="tag">Overpass fallback</span><span class="tag">Demo rows labelled</span>
+              </div>
+            </article>
+
+            <article class="tile wide reveal">
+              <span class="icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8"/><path d="M21 3h-5v5"/></svg>
+              </span>
+              <h3>A score you can defend</h3>
+              <p>Each lead gets 0–100 from signals the app can show you: published phone, email, website, record completeness and source reliability.</p>
+              <div class="score-visual">
+                <div class="score-track"><span></span></div>
+                <div class="score-ends"><span>0 · weak</span><span>100 · ready to call</span></div>
+              </div>
+            </article>
+
+            <article class="tile reveal">
+              <span class="icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>
+              </span>
+              <h3>Pipeline tracking</h3>
+              <p>Move saved leads through new → contacted → interested → converted, and see where the day went.</p>
+            </article>
+
+            <article class="tile reveal">
+              <span class="icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+              </span>
+              <h3>Lists &amp; private notes</h3>
+              <p>Group prospects by campaign, add notes on any saved lead, and filter by list when it is time to call.</p>
+            </article>
+
+            <article class="tile reveal">
+              <span class="icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg>
+              </span>
+              <h3>Clean exports</h3>
+              <p>Export a search, a list or your whole pipeline to CSV or Excel, with the source licence on every row.</p>
+            </article>
+
+            <article class="tile wide reveal">
+              <span class="icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              </span>
+              <h3>Your account, on your terms</h3>
+              <p>Sign in with the AGENT FOX account you created in the app. Credits, saved leads and lists follow you to another computer — and only your account can read them.</p>
+            </article>
+
+            <article class="tile wide reveal">
+              <span class="icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M12 4v16"/><path d="M5 20h14"/></svg>
+              </span>
+              <h3>Data with a paper trail</h3>
+              <p>Every record keeps its source URL and licence. OSM data is © OpenStreetMap contributors under ODbL 1.0, and demo samples are always marked as demo.</p>
+              <div class="tail tags">
+                <span class="tag">Source URL</span><span class="tag">Licence column</span><span class="tag">Verification status</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="screens">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <span class="kicker">Inside the app</span>
+            <h2>Four screens, one job: fill your pipeline.</h2>
+            <p>Real captures from the Windows build — no marketing mockups.</p>
+          </div>
+          <div class="gallery">
+            <figure class="shot reveal">
+              <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+              <img src="screenshots/desktop-search.png" alt="Search form with country, city and category filters" loading="lazy" />
+              <figcaption><b>Find leads</b>Country, region, city and category — with optional contact and score filters.</figcaption>
+            </figure>
+            <figure class="shot reveal">
+              <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+              <img src="screenshots/desktop-leads.png" alt="Saved prospects table with lead scores and statuses" loading="lazy" />
+              <figcaption><b>Lead management</b>Saved prospects, statuses, lists, notes and per-lead detail.</figcaption>
+            </figure>
+            <figure class="shot reveal">
+              <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+              <img src="screenshots/desktop-dashboard.png" alt="Dashboard showing discovery stats and recent searches" loading="lazy" />
+              <figcaption><b>Dashboard</b>Credits, discovery stats, pipeline counts and recent activity.</figcaption>
+            </figure>
+            <figure class="shot reveal">
+              <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+              <img src="screenshots/desktop-login.png" alt="AGENT FOX sign-in window" loading="lazy" />
+              <figcaption><b>Sign in</b>Your AGENT FOX account, straight from the desktop app.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="install">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <span class="kicker">Installation</span>
+            <h2>Two minutes, no browser involved.</h2>
+            <p>Download, run the installer, sign in. Uninstall the same way as any other desktop app.</p>
+          </div>
+
+          <div class="install-grid">
+            <div class="panel reveal">
+              <div class="panel-head"><h3>Windows 10 / 11</h3><span class="pill">Available</span></div>
+              <ol class="steps">
+                <li>Download and run <code>AGENT FOX-Setup-1.0.0.exe</code>.</li>
+                <li>SmartScreen may show <b>“Windows protected your PC”</b> because the build is not code-signed — choose <b>More info → Run anyway</b>.</li>
+                <li>Pick an install folder, then open <b>AGENT FOX</b> from the Start menu or your desktop shortcut.</li>
+                <li>Uninstall any time from <b>Settings → Apps → AGENT FOX</b>.</li>
               </ol>
             </div>
-            <div class="step">
-              <h3>macOS 11+</h3>
-              <ol>
-                <li>Click <b>Download for macOS</b> and open the <code>.dmg</code>.</li>
-                <li>Drag <b>FindThem</b> onto the Applications folder shortcut.</li>
-                <li>Open it from Launchpad. Signed and notarized builds launch without a Gatekeeper prompt.</li>
-                <li>Remove it by moving the app from Applications to the Bin.</li>
+
+            <div class="panel reveal">
+              <div class="panel-head"><h3>macOS 11+</h3><span class="pill neutral">Not published</span></div>
+              <ol class="steps">
+                <li>The <code>.dmg</code> is built on a macOS runner and needs an Apple Developer ID for signing and notarization.</li>
+                <li>It is not downloadable from this page yet — the button stays disabled until a signed build exists.</li>
+                <li>Once published: open the <code>.dmg</code>, drag <b>AGENT FOX</b> to Applications, and launch it from Launchpad.</li>
               </ol>
             </div>
           </div>
-        </section>
 
-        <section id="requirements">
-          <h2>System requirements</h2>
-          <div class="req">
-            <div class="card">
-              <h3>Windows</h3>
-              <ul>
-                <li>Windows 10 (1809+) or Windows 11, 64-bit</li>
-                <li>Dual-core CPU, 4&nbsp;GB RAM, 400&nbsp;MB free disk</li>
-                <li>Internet connection to reach your FindThem server</li>
-              </ul>
-            </div>
-            <div class="card">
-              <h3>macOS</h3>
-              <ul>
-                <li>macOS 11 Big Sur or newer</li>
-                <li>Apple silicon or Intel (separate builds)</li>
-                <li>4&nbsp;GB RAM, 400&nbsp;MB free disk, internet connection</li>
-              </ul>
-            </div>
+          <div class="callout reveal">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <p>
+              <b>Why the warning?</b> This Windows build has no code-signing certificate, so SmartScreen reports an
+              unknown publisher. If the <b>Run anyway</b> link is missing, right-click the downloaded file →
+              <b>Properties</b> → tick <b>Unblock</b> → <b>Apply</b>, then run it again. Compare the file with the
+              <a href="downloads/SHA256SUMS.txt" download>SHA-256 checksum</a> to confirm it arrived intact.
+            </p>
           </div>
-        </section>
-      </main>
 
-      <footer>
-        <div class="foot-grid">
-          <div class="foot-col">
-            <strong>FindThem</strong>
-            <span style="color: var(--muted); font-size: 12.5px;">Desktop B2B prospecting</span>
-            <a href="https://findthem.freebuff.site" target="_blank" rel="noopener">Website</a>
-          </div>
-          <div class="foot-col">
-            <strong>Product</strong>
-            <a href="#screens">Screenshots</a>
-            <a href="#install">Installation</a>
-            <a href="#requirements">Requirements</a>
-          </div>
-          <div class="foot-col">
-            <strong>Resources</strong>
-            <a href="downloads/SHA256SUMS.txt" download>SHA-256 checksums</a>
-            <a href="https://github.com/marysTig/findthem" target="_blank" rel="noopener">Source code</a>
+          <div class="req-row reveal">
+            <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg> Windows 10 (1809+) or 11 · 64-bit</span>
+            <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg> Dual-core CPU · 4 GB RAM · 400 MB disk</span>
+            <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg> Internet connection for discovery and sync</span>
           </div>
         </div>
-        <div class="foot-bottom">
-          <span>FindThem Desktop · business data © OpenStreetMap contributors (ODbL 1.0). Demo records are always labelled.</span>
-          <span>Windows installer: <span id="footer-exe">FindThem-Setup-1.0.0.exe</span> · macOS: <span id="footer-dmg">FindThem-1.0.0-arm64.dmg</span></span>
+      </section>
+
+      <section class="section" id="faq">
+        <div class="wrap faq">
+          <div class="section-head reveal" style="margin-bottom: 0">
+            <span class="kicker">Questions</span>
+            <h2>Straight answers.</h2>
+            <p>Anything else — open the app and use the profile menu, or read the source on GitHub.</p>
+          </div>
+
+          <div class="reveal">
+            <details class="qa" open>
+              <summary>Does the app work offline?</summary>
+              <p>The app itself is installed locally and starts without a browser, but discovery queries live business data and your workspace syncs to your account, so both need an internet connection.</p>
+            </details>
+            <details class="qa">
+              <summary>Where does the business data come from?</summary>
+              <p>From OpenStreetMap through the Photon API, with Overpass as a fallback. Data is © OpenStreetMap contributors, available under the ODbL 1.0 licence. Records never get an email, phone number or website that the source does not publish.</p>
+            </details>
+            <details class="qa">
+              <summary>How do I sign in?</summary>
+              <p>Use the AGENT FOX account you created in the app: email and password, verified by the AGENT FOX cloud. There is no separate server address to configure in the desktop app.</p>
+            </details>
+            <details class="qa">
+              <summary>Is my data private?</summary>
+              <p>Saved leads, lists, notes and exports belong to your account. Access is enforced by row-level security in the database, so another account cannot read your rows, and the desktop build only ships a public publishable key.</p>
+            </details>
+            <details class="qa">
+              <summary>Why is the macOS download disabled?</summary>
+              <p>A macOS installer has to be produced and signed on a Mac. The Windows build is published; the macOS one appears once a signed and notarized <code>.dmg</code> exists.</p>
+            </details>
+            <details class="qa">
+              <summary>Can I export what I find?</summary>
+              <p>Yes — a search, a list, or your saved pipeline, to CSV or Excel. Each export includes the source and its licence, so you can tell where every row came from.</p>
+            </details>
+          </div>
         </div>
-      </footer>
-    </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap foot-inner">
+        <div class="foot-brand">
+          <a class="brand" href="#top">
+            <img src="logo.png" alt="" width="34" height="34" />
+            <span class="brand-text"><strong>AGENT FOX</strong><small>Desktop prospecting</small></span>
+          </a>
+          <p>A native desktop application for finding, qualifying and working real B2B leads.</p>
+        </div>
+        <div class="foot-col">
+          <strong>Product</strong>
+          <a href="#features">Features</a>
+          <a href="#screens">Screenshots</a>
+          <a href="#install">Installation</a>
+        </div>
+        <div class="foot-col">
+          <strong>Resources</strong>
+          <a href="downloads/SHA256SUMS.txt" download>SHA-256 checksums</a>
+          <a href="#faq">FAQ</a>
+          <a href="https://github.com/marysTig/findthem" target="_blank" rel="noopener">Source code</a>
+        </div>
+      </div>
+      <div class="wrap foot-bottom">
+        <span>Business data © OpenStreetMap contributors (ODbL 1.0). Demo records are always labelled.</span>
+        <span>Windows installer: <span id="footer-exe">AGENT FOX-Setup-1.0.0.exe</span></span>
+      </div>
+    </footer>
 
     <script>
-      // Real file checks: never present a download that does not exist.
+      // Never present a download that does not exist: the buttons are checked with a real HEAD request.
       const human = (bytes) => (bytes > 1024 * 1024 ? (bytes / 1024 / 1024).toFixed(1) + ' MB' : Math.round(bytes / 1024) + ' KB')
 
       async function inspect(linkId, metaId, fallback) {
@@ -311,6 +728,7 @@
       ;(async () => {
         const win = await inspect('dl-win', 'win-meta', 'Windows 10 / 11 · 64-bit')
         if (win.size) document.getElementById('win-size').textContent = human(win.size)
+
         const mac = await inspect('dl-mac', 'mac-meta', 'Apple silicon / Intel · .dmg')
         if (!mac.ok) {
           const dl = document.getElementById('dl-mac')
@@ -318,9 +736,34 @@
           const note = document.getElementById('mac-note')
           note.hidden = false
           note.innerHTML =
-            'The macOS installer is produced by the release workflow on a macOS runner (<code>.github/workflows/desktop-release.yml</code>) and requires an Apple Developer ID certificate for signing and notarization. It is not downloadable from this machine yet.'
+            'The macOS installer is produced on a macOS runner and needs an Apple Developer ID certificate for signing and notarization, so it is not downloadable from this machine yet.'
         }
       })()
+
+      // Header gains a border and shadow once the page scrolls.
+      const header = document.getElementById('siteHeader')
+      const onScroll = () => header.classList.toggle('scrolled', window.scrollY > 12)
+      onScroll()
+      window.addEventListener('scroll', onScroll, { passive: true })
+
+      // Sections fade in as they enter the viewport.
+      const items = document.querySelectorAll('.reveal')
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('in')
+                io.unobserve(entry.target)
+              }
+            }
+          },
+          { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
+        )
+        items.forEach((el) => io.observe(el))
+      } else {
+        items.forEach((el) => el.classList.add('in'))
+      }
     </script>
   </body>
 </html>

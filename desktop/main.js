@@ -17,7 +17,7 @@ const screenshotDir = argValue('--screenshot-dir')
 
 app.disableHardwareAcceleration()
 app.setAppUserModelId('com.findthem.desktop')
-app.setName('FindThem')
+app.setName('AGENT FOX')
 
 const settingsPath = () => join(app.getPath('userData'), 'settings.json')
 
@@ -144,7 +144,7 @@ function createMainWindow({ show = true } = {}) {
     minHeight: 720,
     show: false,
     backgroundColor: '#0b1220',
-    title: 'FindThem',
+    title: 'AGENT FOX',
     icon: existsSync(iconPath) ? iconPath : undefined,
     autoHideMenuBar: false,
     webPreferences: {
@@ -213,7 +213,7 @@ function buildMenu() {
       label: 'Help',
       submenu: [
         {
-          label: 'FindThem website',
+          label: 'AGENT FOX website',
           click: () => shell.openExternal('https://findthem.app'),
         },
         {

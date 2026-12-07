@@ -7,8 +7,8 @@ export default function AuthShell({ title, subtitle, children, footer }) {
     <div className="auth">
       <aside className="auth-aside">
         <Link to="/" className="brand light">
-          <span className="brand-mark"><img src={logo} alt="FindThem" /></span>
-          <span className="brand-text"><strong>FindThem</strong><small>B2B prospecting</small></span>
+          <span className="brand-mark"><img src={logo} alt="AGENT FOX" /></span>
+          <span className="brand-text"><strong>AGENT FOX</strong><small>Find smarter. Grow faster.</small></span>
         </Link>
         <div className="auth-pitch">
           <h1>Find your next customers in every city on earth.</h1>

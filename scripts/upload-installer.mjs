@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const FILE = process.argv[2] || join(ROOT, 'release', 'FindThem-Setup-1.0.0.exe')
+const FILE = process.argv[2] || join(ROOT, 'release', 'AGENT FOX-Setup-1.0.0.exe')
 const SITE_URL = (process.env.SITE_URL || '').replace(/\/$/, '')
 const TOKEN = process.env.UPLOAD_TOKEN || ''
 const PART_SIZE = 16 * 1024 * 1024
@@ -54,6 +54,6 @@ if (!complete.ok) throw new Error(`complete failed: ${complete.status} ${await c
 const done = await complete.json()
 console.log(`  stored ${done.key} · ${done.size} bytes`)
 
-const head = await fetch(`${SITE_URL}/downloads/FindThem-Setup-1.0.0.exe`, { method: 'HEAD' })
+const head = await fetch(`${SITE_URL}/downloads/AGENT FOX-Setup-1.0.0.exe`, { method: 'HEAD' })
 console.log(`  HEAD ${head.status} · content-length ${head.headers.get('content-length')} · accept-ranges ${head.headers.get('accept-ranges')}`)
 if (Number(head.headers.get('content-length')) !== bytes.length) throw new Error('served size does not match the local file')

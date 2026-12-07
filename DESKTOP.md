@@ -47,6 +47,30 @@ npm run build:win     # Windows NSIS installer → release/FindThem-Setup-1.0.0.
 npm run build:mac     # macOS DMG (must run on macOS)  → release/FindThem-1.0.0-*.dmg
 ```
 
+### Installing the built app locally
+
+Never install into a temporary or project folder: NSIS remembers the last install location in
+`HKCU\Software\6a45f468-92cc-5335-b8fc-a4e9689a574e`, so a shortcut that points into a deleted
+`tmp-shots/` keeps failing with an "error launching" dialog. Use:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\install-local.ps1
+```
+
+It installs to `%LOCALAPPDATA%\Programs\FindThem`, fixes the desktop and Start-menu shortcuts, and
+prints the install/uninstall paths it verified. `-Uninstall` removes that install again.
+
+### If the build fails with "Ce fichier est utilisé par une autre application"
+
+`npm run build:win` goes through `scripts/build-win.mjs`, not `electron-builder` directly. Before
+building it moves the previous installer into `release/archive/<timestamp>/` (the two most recent
+archives are kept), so electron-builder never has to overwrite a file that Windows still holds, and
+it retries the build up to three times while a scanner releases the new 126 MB artifact. If the lock
+does not clear, the script prints the blocked files and the processes holding them (usually
+`MsMpEng.exe`, i.e. Windows Defender). In that case: quit FindThem from the tray, close any Explorer
+window on `release/`, wait for the antivirus scan to finish, or add the project folder to Windows
+Security → Virus & threat protection → Exclusions.
+
 ### Verifying a build
 
 The packaged app has a headless self-test that loads the UI, checks the preload bridge, visits
@@ -70,6 +94,43 @@ CSC_LINK=/path/cert.pfx CSC_KEY_PASSWORD=… npm run build:win
 
 `electron-builder` signs `FindThem.exe` and the installer. In CI the same values come from the
 `WINDOWS_CSC_LINK` / `WINDOWS_CSC_KEY_PASSWORD` secrets (base64-encoded `.pfx` is accepted).
+
+### Without a certificate today
+
+The current installer is unsigned, so Windows shows *Windows protected your PC* / *Unknown
+publisher*. Users bypass it with **More info → Run anyway**, or by unblocking the file
+(Properties → Unblock). Nothing else breaks: the app is identical.
+
+### Preparing the signed build (when the certificate arrives)
+
+`electron-builder` only needs two variables; no config change is required.
+
+```powershell
+# 1. Export the certificate as a .pfx, then base64-encode it (PowerShell)
+$bytes = [IO.File]::ReadAllBytes('C:\certs\findthem-codesign.pfx')
+[Convert]::ToBase64String($bytes) | Set-Content -NoNewline C:\certs\findthem-codesign.b64
+
+# 2. Build signed (PowerShell, from the project folder)
+$env:CSC_LINK = 'C:\certs\findthem-codesign.pfx'   # or the .b64 file / an https URL
+$env:CSC_KEY_PASSWORD = '<certificate password>'
+npm run build:win
+```
+
+Verification (PowerShell):
+
+```powershell
+Get-AuthenticodeSignature .\release\FindThem-Setup-1.0.0.exe | Format-List Status, SignerCertificate
+```
+
+`Status` must be `Valid`. SmartScreen still needs a few days of download reputation with an
+OV certificate; an **EV** certificate clears it immediately.
+
+Alternative if you don't want to buy a certificate file: **Azure Trusted Signing** (Microsoft),
+which signs through a cloud endpoint. It requires a verified business identity and a
+`trusted-signing` custom sign hook passed to `electron-builder --config.win.sign`.
+
+Never commit the `.pfx`, the base64 file or the password: keep them outside the repository
+(`.secrets/` is git-ignored) and rotate the certificate if it leaks.
 
 ## macOS signing and notarization
 

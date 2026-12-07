@@ -11,6 +11,7 @@ src/lib/providers.js Photon + demo discovery and OSM contact enrichment
 src/lib/scoring.js   Lead quality scoring
 src/lib/catalog.js   Categories, plans, feature gating
 supabase/schema.sql  Tables, RLS policies, signup trigger, spend_credits()
+supabase/admin.sql   Rôle admin, policies et RPC de gestion (à exécuter après)
 ```
 
 ## 1. Configure the environment
@@ -40,6 +41,28 @@ It creates:
   trial with 1,000 credits
 - `spend_credits(amount, reason, search_id)`, which deducts credits atomically
   and writes the ledger row
+
+## 2b. Espace administrateur
+
+Après `schema.sql`, exécute `supabase/admin.sql` dans le SQL Editor. Il ajoute :
+
+- une colonne `role` (`user` / `admin`) sur `profiles`, et la fonction `is_admin()`
+- les policies RLS qui donnent à un admin la lecture de tous les comptes,
+  recherches, leads sauvegardés, notes, exports et du journal de crédits, ainsi
+  que la suppression des recherches, leads et exports
+- `admin_set_user(...)` (plan, statut, crédits, note interne, avec écriture au
+  journal de crédits), `admin_set_role(...)` et `admin_overview()`
+- un verrouillage des colonnes de `profiles` : un utilisateur ne peut plus
+  écrire ses propres crédits, son plan ou son rôle depuis l'app
+
+Puis désigne ton compte comme administrateur :
+
+```sql
+update public.profiles set role = 'admin' where email = 'ton-adresse@exemple.com';
+```
+
+La page **Admin** apparaît alors dans la barre latérale de l'application
+(utilisateurs, crédits, plans, statuts, recherches, catalogue, exports).
 
 ## 3. Auth settings
 

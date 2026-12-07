@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, fmtDateTime, numberFmt, providerLabel } from '../api.js'
 import { Card, CardHeader, EmptyState, Icon, Spinner } from '../components.jsx'
+import fox from '../fox.webp'
 
 const STATUS_META = [
   { key: 'new', label: 'New', tone: 'gray' },
@@ -9,6 +10,27 @@ const STATUS_META = [
   { key: 'interested', label: 'Interested', tone: 'amber' },
   { key: 'converted', label: 'Converted', tone: 'green' },
 ]
+
+const QUICK_ACTIONS = [
+  { to: '/app/search', icon: 'search', label: 'Search businesses', hot: true },
+  { to: '/app/leads', icon: 'leads', label: 'Manage prospects' },
+  { to: '/app/exports', icon: 'export', label: 'Export data' },
+  { to: '/app/billing', icon: 'billing', label: 'Plan & credits' },
+]
+
+function ago(value) {
+  if (!value) return ''
+  const then = new Date(value).getTime()
+  if (Number.isNaN(then)) return ''
+  const minutes = Math.round(Math.max(0, Date.now() - then) / 60000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes} min ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `${hours} h ago`
+  const days = Math.round(hours / 24)
+  if (days < 7) return `${days} ${days === 1 ? 'day' : 'days'} ago`
+  return fmtDateTime(value)
+}
 
 export default function Dashboard() {
   const [data, setData] = useState(null)
@@ -32,151 +54,188 @@ export default function Dashboard() {
 
   const { stats, recentSearches, recentExports, plan, subscription } = data
   const liveProvider = meta?.providers?.find((p) => p.id !== 'demo' && p.configured && p.enabled)
+  const searchesLabel = `${numberFmt(stats.searches)} search${stats.searches === 1 ? '' : 'es'}`
 
   return (
-    <div className="page stack gap-20">
-      <header className="page-head">
-        <div>
-          <span className="eyebrow">Overview</span>
-          <h1>Prospecting dashboard</h1>
-          <p className="muted">Everything happening across your searches, saved leads and exports.</p>
+    <div className="dash">
+      <section className="dash-hero">
+        <div className="dash-hero-copy">
+          <h1 className="dash-wordmark">
+            <span>AGENT</span>
+            <em>FOX</em>
+          </h1>
+          <p className="dash-tagline">Find Smarter. <b>Grow Faster.</b></p>
+          <p className="dash-lede">
+            Your intelligent business finder. Discover real companies, qualify each one with a
+            score you can explain, and work every opportunity from one workspace.
+          </p>
+          <div className="dash-actions">
+            <Link to="/app/search" className="dash-cta">
+              <Icon name="search" size={16} />
+              Start searching
+              <span className="dash-cta-arrow" aria-hidden="true">→</span>
+            </Link>
+            <Link to="/app/leads" className="dash-cta ghost">
+              <Icon name="leads" size={16} />
+              View prospects
+            </Link>
+          </div>
         </div>
-        <Link to="/app/search" className="btn btn-primary">
-          <Icon name="search" size={16} /> Find new leads
-        </Link>
-      </header>
+        <img className="dash-hero-art" src={fox} alt="" aria-hidden="true" />
+      </section>
 
-      <div className="stat-grid">
-        <Card className="stat">
-          <div className="stat-top"><span className="stat-icon blue"><Icon name="globe" size={18} /></span><span className="muted small">Total</span></div>
-          <strong className="stat-value">{numberFmt(stats.leadsDiscovered)}</strong>
-          <span className="stat-label">Leads discovered</span>
-        </Card>
-        <Card className="stat">
-          <div className="stat-top"><span className="stat-icon purple"><Icon name="leads" size={18} /></span><span className="muted small">Workspace</span></div>
-          <strong className="stat-value">{numberFmt(stats.leadsSaved)}</strong>
-          <span className="stat-label">Leads saved</span>
-        </Card>
-        <Card className="stat">
-          <div className="stat-top"><span className="stat-icon slate"><Icon name="search" size={18} /></span><span className="muted small">History</span></div>
-          <strong className="stat-value">{numberFmt(stats.searches)}</strong>
-          <span className="stat-label">Searches performed</span>
-        </Card>
-        <Card className="stat">
-          <div className="stat-top"><span className="stat-icon green"><Icon name="spark" size={18} /></span><span className="muted small">of {numberFmt(plan.credits)}</span></div>
-          <strong className="stat-value">{numberFmt(stats.creditsRemaining)}</strong>
-          <span className="stat-label">Remaining lead credits</span>
-        </Card>
+      <div className="dash-stats">
+        <article className="dash-stat">
+          <span className="dash-stat-icon"><Icon name="building" size={20} /></span>
+          <div className="dash-stat-body">
+            <strong className="dash-stat-value">{numberFmt(stats.leadsDiscovered)}</strong>
+            <span className="dash-stat-label">Businesses found</span>
+          </div>
+          <span className="dash-stat-note">across {searchesLabel}</span>
+        </article>
+
+        <article className="dash-stat">
+          <span className="dash-stat-icon"><Icon name="leads" size={20} /></span>
+          <div className="dash-stat-body">
+            <strong className="dash-stat-value">{numberFmt(stats.leadsSaved)}</strong>
+            <span className="dash-stat-label">Qualified prospects</span>
+          </div>
+          <span className="dash-stat-note">{numberFmt(stats.statuses.converted || 0)} converted</span>
+        </article>
+
+        <article className="dash-stat">
+          <span className="dash-stat-icon"><Icon name="trend" size={20} /></span>
+          <div className="dash-stat-body">
+            <strong className="dash-stat-value">{numberFmt(stats.creditsRemaining)}</strong>
+            <span className="dash-stat-label">Lead credits left</span>
+          </div>
+          <span className="dash-stat-note">of {numberFmt(plan.credits)}</span>
+        </article>
       </div>
 
-      <div className="grid-main">
-        <Card>
-          <CardHeader
-            title="Recent searches"
-            subtitle="Your last discovery runs and their credit usage."
-            actions={<Link className="btn btn-ghost btn-sm" to="/app/search">New search</Link>}
-          />
+      <div className="dash-split">
+        <section className="dash-panel">
+          <header className="dash-panel-head">
+            <h2>
+              <span className="dash-panel-icon"><Icon name="spark" size={15} /></span>
+              Recent activity
+            </h2>
+            <Link to="/app/search" className="dash-link">
+              View all <span aria-hidden="true">→</span>
+            </Link>
+          </header>
+
           {recentSearches.length === 0 ? (
             <EmptyState
               icon="search"
-              title="No searches yet"
+              title="No activity yet"
               body="Run your first search to discover businesses by location and category."
-              action={<Link to="/app/search" className="btn btn-primary btn-sm">Find new leads</Link>}
+              action={<Link to="/app/search" className="btn btn-primary btn-sm">Start searching</Link>}
             />
           ) : (
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Search</th>
-                    <th>Source</th>
-                    <th className="num">Leads</th>
-                    <th className="num">Credits</th>
-                    <th>When</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentSearches.map((s) => (
-                    <tr key={s.id}>
-                      <td>
-                        <strong>{s.label}</strong>
-                        {s.mode === 'demo' ? <span className="pill pill-amber ml-8">Demo</span> : null}
-                      </td>
-                      <td className="muted">{providerLabel(s.provider)}</td>
-                      <td className="num">{s.resultsCount}</td>
-                      <td className="num">{s.creditsSpent || '—'}</td>
-                      <td className="muted">{fmtDateTime(s.createdAt)}</td>
-                      <td className="right"><Link className="link small" to={`/app/searches/${s.id}`}>Open</Link></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="dash-activity">
+              {recentSearches.slice(0, 4).map((s) => (
+                <li key={s.id}>
+                  <span className="dash-activity-icon"><Icon name="search" size={15} /></span>
+                  <span className="dash-activity-text">
+                    <strong>{s.label}</strong>
+                    <small>
+                      {s.resultsCount} business{s.resultsCount === 1 ? '' : 'es'} found · {providerLabel(s.provider)}
+                      {s.mode === 'demo' ? ' · demo' : ''}
+                    </small>
+                  </span>
+                  <span className="dash-activity-time">{ago(s.createdAt)}</span>
+                  <Link to={`/app/searches/${s.id}`} className="dash-activity-open" aria-label={`Open ${s.label}`}>
+                    <Icon name="chevron" size={14} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
+        </section>
+
+        <section className="dash-panel">
+          <header className="dash-panel-head">
+            <h2>
+              <span className="dash-panel-icon hot"><Icon name="spark" size={15} /></span>
+              Quick actions
+            </h2>
+          </header>
+          <div className="dash-quick">
+            {QUICK_ACTIONS.map((action) => (
+              <Link
+                key={action.to}
+                to={action.to}
+                className={`dash-quick-item ${action.hot ? 'hot' : ''}`}
+              >
+                <span className="dash-quick-icon"><Icon name={action.icon} size={18} /></span>
+                <span>{action.label}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <div className="dash-grid">
+        <Card>
+          <CardHeader title="Lead pipeline" subtitle="Saved prospects by status." />
+          <div className="pipeline">
+            {STATUS_META.map((s) => (
+              <div key={s.key} className="pipeline-item">
+                <span className={`pill pill-${s.tone}`}>{s.label}</span>
+                <strong>{numberFmt(stats.statuses[s.key] || 0)}</strong>
+              </div>
+            ))}
+          </div>
+          <Link to="/app/leads" className="btn btn-ghost btn-sm full">Open lead management</Link>
         </Card>
 
-        <div className="stack gap-20">
-          <Card>
-            <CardHeader title="Subscription" subtitle="Plan, credits and renewal status." />
-            <div className="plan-summary">
-              <div className="row between">
+        <Card>
+          <CardHeader title="Plan &amp; credits" subtitle="Plan, credits and renewal status." />
+          <div className="plan-summary">
+            <div className="row between">
+              <div>
+                <strong className="plan-name">{plan.name}</strong>
+                <p className="small muted">${plan.price}/month when billing is enabled</p>
+              </div>
+              <span className={`pill ${subscription?.status === 'active' ? 'pill-green' : 'pill-amber'}`}>
+                {subscription?.status === 'active' ? 'Active' : 'Trial'}
+              </span>
+            </div>
+            <div className="progress" aria-label="Credits used">
+              <span style={{ width: `${Math.min(100, Math.max(0, (stats.creditsUsed / Math.max(plan.credits + stats.creditsUsed, 1)) * 100))}%` }} />
+            </div>
+            <p className="small muted">
+              {numberFmt(stats.creditsRemaining)} of {numberFmt(plan.credits)} credits remaining · {numberFmt(stats.creditsUsed)} used on live searches
+            </p>
+            <div className="row gap-8">
+              <Link to="/app/billing" className="btn btn-secondary btn-sm">View plans</Link>
+              <Link to="/app/exports" className="btn btn-ghost btn-sm">Export history</Link>
+            </div>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Data source" subtitle="Where your live records come from." />
+          <div className="stack gap-8">
+            {meta?.providers?.map((p) => (
+              <div key={p.id} className="source-row">
                 <div>
-                  <strong className="plan-name">{plan.name}</strong>
-                  <p className="small muted">${plan.price}/month when billing is enabled</p>
+                  <strong>{p.label}</strong>
+                  <p className="small muted">{p.license}</p>
                 </div>
-                <span className={`pill ${subscription?.status === 'active' ? 'pill-green' : 'pill-amber'}`}>
-                  {subscription?.status === 'active' ? 'Active' : 'Trial'}
+                <span className={`pill ${p.id === 'demo' ? 'pill-amber' : p.configured ? 'pill-green' : 'pill-red'}`}>
+                  {p.id === 'demo' ? 'Fallback' : p.configured ? 'Live' : 'Off'}
                 </span>
               </div>
-              <div className="progress" aria-label="Credits used">
-                <span style={{ width: `${Math.min(100, Math.max(0, (stats.creditsUsed / Math.max(plan.credits + stats.creditsUsed, 1)) * 100))}%` }} />
-              </div>
-              <p className="small muted">
-                {numberFmt(stats.creditsRemaining)} of {numberFmt(plan.credits)} credits remaining · {numberFmt(stats.creditsUsed)} used on live searches
-              </p>
-              <div className="row gap-8">
-                <Link to="/app/billing" className="btn btn-secondary btn-sm">View plans</Link>
-                <Link to="/app/exports" className="btn btn-ghost btn-sm">Export history</Link>
-              </div>
-            </div>
-          </Card>
-
-          <Card>
-            <CardHeader title="Lead pipeline" subtitle="Saved leads by status." />
-            <div className="pipeline">
-              {STATUS_META.map((s) => (
-                <div key={s.key} className="pipeline-item">
-                  <span className={`pill pill-${s.tone}`}>{s.label}</span>
-                  <strong>{numberFmt(stats.statuses[s.key] || 0)}</strong>
-                </div>
-              ))}
-            </div>
-            <Link to="/app/leads" className="btn btn-ghost btn-sm full">Open lead management</Link>
-          </Card>
-
-          <Card>
-            <CardHeader title="Data source" subtitle="Where your live records come from." />
-            <div className="stack gap-8">
-              {meta?.providers?.map((p) => (
-                <div key={p.id} className="source-row">
-                  <div>
-                    <strong>{p.label}</strong>
-                    <p className="small muted">{p.license}</p>
-                  </div>
-                  <span className={`pill ${p.id === 'demo' ? 'pill-amber' : p.configured ? 'pill-green' : 'pill-red'}`}>
-                    {p.id === 'demo' ? 'Fallback' : p.configured ? 'Live' : 'Off'}
-                  </span>
-                </div>
-              ))}
-              <p className="small muted">
-                {liveProvider
-                  ? 'Live provider active. Attribution is included in every export.'
-                  : 'No live provider reachable — searches fall back to clearly labelled demo records.'}
-              </p>
-            </div>
-          </Card>
-        </div>
+            ))}
+            <p className="small muted">
+              {liveProvider
+                ? 'Live provider active. Attribution is included in every export.'
+                : 'No live provider reachable — searches fall back to clearly labelled demo records.'}
+            </p>
+          </div>
+        </Card>
       </div>
 
       <Card>

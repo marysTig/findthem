@@ -59,8 +59,8 @@ export default function Pricing({ publicPage = false }) {
     <div className={publicPage ? 'public-page' : 'page'}>
       <header className="public-head">
         <Link to={publicPage ? '/' : '/app'} className="brand">
-          <span className="brand-mark"><img src={logo} alt="FindThem" /></span>
-          <span className="brand-text"><strong>FindThem</strong><small>B2B prospecting</small></span>
+          <span className="brand-mark"><img src={logo} alt="AGENT FOX" /></span>
+          <span className="brand-text"><strong>AGENT FOX</strong><small>Find smarter. Grow faster.</small></span>
         </Link>
         <div className="row gap-8">
           {session?.user ? (
@@ -102,7 +102,7 @@ export default function Pricing({ publicPage = false }) {
         </p>
         <h2>Where the data comes from</h2>
         <p className="muted">
-          FindThem queries a modular provider layer. The default live source is OpenStreetMap (© OpenStreetMap
+          AGENT FOX queries a modular provider layer. The default live source is OpenStreetMap (© OpenStreetMap
           contributors, ODbL), exported with attribution. Additional licensed providers can be plugged in without
           changing the product. Google Maps scraping is deliberately not supported.
         </p>

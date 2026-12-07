@@ -30,6 +30,8 @@ const ICONS = {
   refresh: 'M21 12a9 9 0 1 1-3-6.7M21 4v5h-5',
   download: 'M12 3v12m0 0 4-4m-4 4-4-4M4 21h16',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  building: 'M3 21h18M6 21V4.5A1.5 1.5 0 0 1 7.5 3h5A1.5 1.5 0 0 1 14 4.5V21M14 21V10h3.5A1.5 1.5 0 0 1 19 11.5V21M9 7h2M9 11h2M9 15h2M17 14h.01M17 18h.01',
+  trend: 'M3 17l5.5-5.5 3.5 3.5L21 6M15 6h6v6',
 }
 
 export function Icon({ name, size = 18, stroke = 1.8, className = '' }) {

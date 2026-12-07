@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { api } from './api.js'
 import { Icon, Spinner, ToastProvider } from './components.jsx'
 import logo from './logo.png'
+import { appVersion } from './desktop.js'
 import { AuthContext, useAuth } from './auth.js'
 import { supabase } from './supabase.js'
 import LoginPage from './pages/Login.jsx'
@@ -16,27 +17,96 @@ import ExportsPage from './pages/Exports.jsx'
 import BillingPage from './pages/Billing.jsx'
 import ProfilePage from './pages/Profile.jsx'
 import PricingPage from './pages/Pricing.jsx'
+import AdminPage from './pages/Admin.jsx'
 
 const NAV = [
   { to: '/app', icon: 'dashboard', label: 'Dashboard', end: true },
-  { to: '/app/search', icon: 'search', label: 'Find leads' },
-  { to: '/app/leads', icon: 'leads', label: 'Lead management' },
+  { to: '/app/search', icon: 'search', label: 'Search' },
+  { to: '/app/leads', icon: 'leads', label: 'Prospects' },
   { to: '/app/exports', icon: 'export', label: 'Exports' },
-  { to: '/app/billing', icon: 'billing', label: 'Plan & billing' },
+  { to: '/app/billing', icon: 'billing', label: 'Billing' },
   { to: '/app/profile', icon: 'profile', label: 'Profile' },
 ]
+
+const ADMIN_NAV = { to: '/app/admin', icon: 'shield', label: 'Admin' }
+const COUNTRY_KEY = 'agentfox.country'
 
 function Brand({ compact = false }) {
   return (
     <Link to="/app" className="brand">
-      <span className="brand-mark"><img src={logo} alt="FindThem" /></span>
+      <span className="brand-mark"><img src={logo} alt="AGENT FOX" /></span>
       {!compact ? (
         <span className="brand-text">
-          <strong>FindThem</strong>
-          <small>B2B prospecting</small>
+          <strong>AGENT FOX</strong>
+          <small>Find smarter. Grow faster.</small>
         </span>
       ) : null}
     </Link>
+  )
+}
+
+function GlobalSearch() {
+  const navigate = useNavigate()
+  const [value, setValue] = useState('')
+
+  const submit = (event) => {
+    event.preventDefault()
+    const q = value.trim()
+    navigate(q ? `/app/search?q=${encodeURIComponent(q)}` : '/app/search')
+  }
+
+  return (
+    <form className="topbar-search" role="search" onSubmit={submit}>
+      <Icon name="search" size={16} />
+      <input
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        placeholder="Search for businesses, industries…"
+        aria-label="Search for businesses"
+      />
+    </form>
+  )
+}
+
+function CountrySelect() {
+  const [countries, setCountries] = useState([])
+  const [value, setValue] = useState(() => {
+    try {
+      return localStorage.getItem(COUNTRY_KEY) || ''
+    } catch {
+      return ''
+    }
+  })
+
+  useEffect(() => {
+    let alive = true
+    api('/api/geo/countries')
+      .then((data) => alive && setCountries(data.countries || []))
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  const change = (event) => {
+    const next = event.target.value
+    setValue(next)
+    try {
+      if (next) localStorage.setItem(COUNTRY_KEY, next)
+      else localStorage.removeItem(COUNTRY_KEY)
+    } catch {
+      /* storage may be unavailable in private windows */
+    }
+  }
+
+  return (
+    <label className="country-pill">
+      <Icon name="globe" size={15} />
+      <select value={value} onChange={change} aria-label="Preferred country">
+        <option value="">All countries</option>
+        {countries.map((country) => (
+          <option key={country.name} value={country.name}>{country.name}</option>
+        ))}
+      </select>
+    </label>
   )
 }
 
@@ -46,6 +116,7 @@ function AppLayout() {
   const location = useLocation()
   const user = session?.user
   const plan = session?.plan
+  const nav = user?.isAdmin ? [...NAV, ADMIN_NAV] : NAV
 
   useEffect(() => { setNavOpen(false) }, [location.pathname])
   useEffect(() => { refresh().catch(() => {}) }, [location.pathname, refresh])
@@ -62,7 +133,7 @@ function AppLayout() {
 
         <nav className="nav">
           <span className="nav-label">Workspace</span>
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
               <Icon name={item.icon} size={18} />
               <span>{item.label}</span>
@@ -79,7 +150,7 @@ function AppLayout() {
 
         <div className="sidebar-foot">
           <div className="sidebar-user">
-            <span className="avatar">{(user?.fullName || 'U').slice(0, 1).toUpperCase()}</span>
+            <span className="avatar">{(user?.fullName || 'A').slice(0, 1).toUpperCase()}</span>
             <span className="sidebar-user-text">
               <strong>{user?.fullName}</strong>
               <small>{user?.email}</small>
@@ -89,6 +160,7 @@ function AppLayout() {
             <Icon name="logout" size={18} />
             <span>Log out</span>
           </button>
+          <p className="sidebar-version">AGENT FOX AI v{appVersion || '1.0.0'}</p>
         </div>
       </aside>
 
@@ -100,12 +172,15 @@ function AppLayout() {
             <Icon name="menu" />
           </button>
           <div className="topbar-brand"><Brand compact /></div>
+          <GlobalSearch />
           <div className="topbar-spacer" />
+          <CountrySelect />
           <span className="pill pill-blue credit-pill">
             <Icon name="spark" size={14} /> {user?.creditsRemaining ?? 0} credits
           </span>
-          <Link to="/app/search" className="btn btn-primary btn-sm">
-            <Icon name="search" size={15} /> Find new leads
+          <Link to="/app/profile" className="topbar-avatar" aria-label="Your profile">
+            <span>{(user?.fullName || 'A').slice(0, 1).toUpperCase()}</span>
+            <i aria-hidden="true" />
           </Link>
         </header>
         <main className="content">
@@ -220,6 +295,7 @@ export default function App() {
             <Route path="exports" element={<ExportsPage />} />
             <Route path="billing" element={<BillingPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="admin" element={<AdminPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/app" replace />} />
         </Routes>

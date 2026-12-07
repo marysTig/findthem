@@ -48,6 +48,9 @@ const toUser = (p) =>
     planStatus: p.plan_status,
     trialEndsAt: p.trial_ends_at,
     creditsRemaining: p.credits_remaining,
+    role: p.role || 'user',
+    isAdmin: p.role === 'admin',
+    adminNote: p.admin_note || null,
     createdAt: p.created_at,
   }
 
@@ -62,7 +65,12 @@ const toPlan = (p) => ({
 async function profile(user) {
   const { data, error } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle()
   if (error) throw new ApiError(error.message, 500)
-  if (data) return data
+  if (data) {
+    if (data.plan_status === 'suspended') {
+      throw new ApiError('This account is suspended. Contact support.', 403, 'account_suspended')
+    }
+    return data
+  }
 
   const { data: created, error: insertError } = await supabase
     .from('profiles')
@@ -830,6 +838,47 @@ export async function api(path, { method = 'GET', body } = {}) {
     return { ok: true }
   }
 
+  if (rest[0] === 'admin') {
+    adminOnly(user)
+
+    if (rest[1] === 'overview') return adminOverview()
+    if (rest[1] === 'users' && !rest[2]) return adminUsers(params)
+
+    if (rest[1] === 'users' && rest[3] === 'role' && method === 'PATCH') {
+      const role = str(payload.role, 20)
+      if (!['admin', 'user'].includes(role)) throw new ApiError('Unknown role')
+      const { error } = await supabase.rpc('admin_set_role', { target_user: rest[2], p_role: role })
+      if (error) throw new ApiError(error.message, 400)
+      return { ok: true, role }
+    }
+
+    if (rest[1] === 'users' && method === 'PATCH') {
+      const rawCredits = payload.credits
+      const credits = rawCredits === '' || rawCredits == null ? null : Number(rawCredits)
+      if (credits != null && (!Number.isFinite(credits) || credits < 0)) {
+        throw new ApiError('Credits must be a positive number')
+      }
+      const { error } = await supabase.rpc('admin_set_user', {
+        target_user: rest[2],
+        p_plan: payload.plan ? str(payload.plan, 20) : null,
+        p_plan_status: payload.planStatus ? str(payload.planStatus, 20) : null,
+        p_credits: credits,
+        p_admin_note: payload.adminNote == null ? null : str(payload.adminNote, 500),
+      })
+      if (error) throw new ApiError(error.message, 400)
+      return { ok: true }
+    }
+
+    if (rest[1] === 'searches' && !rest[2]) return adminSearches()
+    if (rest[1] === 'searches' && method === 'DELETE') return adminDelete('searches', rest[2])
+    if (rest[1] === 'leads' && !rest[2]) return adminLeads(params)
+    if (rest[1] === 'leads' && method === 'DELETE') return adminDelete('businesses', rest[2])
+    if (rest[1] === 'exports' && !rest[2]) return adminExports()
+    if (rest[1] === 'exports' && method === 'DELETE') return adminDelete('exports', rest[2])
+
+    throw new ApiError(`Unknown admin endpoint: ${method} ${pathname}`, 404)
+  }
+
   if (rest[0] === 'profile' && method === 'PATCH') {
     const fullName = str(payload.fullName, 80)
     if (!fullName) throw new ApiError('Full name is required')
@@ -974,6 +1023,128 @@ async function verifyWebsite(user, businessId) {
     .single()
 
   return { checked: true, status, httpStatus: null, message, lead: leadFrom(updated) }
+}
+
+// ─── admin ──────────────────────────────────────────────────────────────────
+
+function adminOnly(user) {
+  if (user?.role !== 'admin') throw new ApiError('Administrator access required', 403, 'not_admin')
+}
+
+// PostgREST filter syntax uses commas and parentheses, so strip them from the
+// user's search text before building an `or` filter.
+const cleanSearch = (value) => String(value || '').replace(/[%,()*\\]/g, ' ').trim()
+
+const adminUser = (p) => ({
+  ...toUser(p),
+  role: p.role || 'user',
+  isAdmin: p.role === 'admin',
+  adminNote: p.admin_note || null,
+})
+
+async function adminOverview() {
+  const { data, error } = await supabase.rpc('admin_overview')
+  if (error) throw new ApiError(error.message, 500)
+  return { stats: data || {} }
+}
+
+async function usersById(ids) {
+  const unique = [...new Set((ids || []).filter(Boolean))]
+  if (!unique.length) return new Map()
+  const { data } = await supabase.from('profiles').select('id, email, full_name').in('id', unique)
+  return new Map((data || []).map((p) => [p.id, { id: p.id, email: p.email, fullName: p.full_name }]))
+}
+
+async function adminUsers(params) {
+  const q = cleanSearch(str(params.get('q'), 100))
+  let query = supabase.from('profiles').select('*', { count: 'exact' }).order('created_at', { ascending: false }).limit(500)
+  if (q) query = query.or(`email.ilike.%${q}%,full_name.ilike.%${q}%,company.ilike.%${q}%`)
+
+  const { data, error, count } = await query
+  if (error) throw new ApiError(error.message, 500)
+  return { total: count ?? (data || []).length, users: (data || []).map(adminUser) }
+}
+
+async function adminSearches() {
+  const { data, error } = await supabase.from('searches').select('*').order('id', { ascending: false }).limit(200)
+  if (error) throw new ApiError(error.message, 500)
+  const rows = data || []
+  const users = await usersById(rows.map((r) => r.user_id))
+  return {
+    rows: rows.map((s) => ({
+      id: s.id,
+      label: s.label,
+      provider: s.provider,
+      mode: s.mode,
+      country: s.country,
+      region: s.region,
+      resultsCount: s.results_count,
+      creditsSpent: s.credits_spent,
+      createdAt: s.created_at,
+      user: users.get(s.user_id) || null,
+    })),
+  }
+}
+
+async function adminLeads(params) {
+  const q = cleanSearch(str(params.get('q'), 100))
+  const page = Math.max(Number(params.get('page')) || 1, 1)
+  const perPage = 25
+
+  let query = supabase
+    .from('businesses')
+    .select('*', { count: 'exact' })
+    .order('id', { ascending: false })
+    .range((page - 1) * perPage, page * perPage - 1)
+  if (q) query = query.or(`name.ilike.%${q}%,city.ilike.%${q}%,category_label.ilike.%${q}%`)
+
+  const { data, error, count } = await query
+  if (error) throw new ApiError(error.message, 500)
+  return {
+    total: count || 0,
+    page,
+    perPage,
+    pages: Math.max(1, Math.ceil((count || 0) / perPage)),
+    rows: (data || []).map((b) => ({
+      id: b.id,
+      name: b.name,
+      categoryLabel: b.category_label,
+      city: b.city,
+      country: b.country,
+      phone: b.phone,
+      website: b.website,
+      source: b.source,
+      sourceLabel: SOURCE_LABELS[b.source] || b.source,
+      qualityScore: b.quality_score,
+      firstSeenAt: b.first_seen_at,
+    })),
+  }
+}
+
+async function adminExports() {
+  const { data, error } = await supabase.from('exports').select('*').order('id', { ascending: false }).limit(200)
+  if (error) throw new ApiError(error.message, 500)
+  const rows = data || []
+  const users = await usersById(rows.map((r) => r.user_id))
+  return {
+    rows: rows.map((e) => ({
+      id: e.id,
+      format: e.format,
+      scope: e.scope,
+      scopeLabel: e.scope_label,
+      leadsCount: e.leads_count,
+      filename: e.filename,
+      provider: e.provider,
+      createdAt: e.created_at,
+      user: users.get(e.user_id) || null,
+    })),
+  }
+}
+
+async function adminDelete(table, id) {
+  const { error } = await supabase.from(table).delete().eq('id', Number(id))
+  if (error) throw new ApiError(error.message, 500)
+  return { ok: true }
 }
 
 // ─── formatting helpers used by the pages ───────────────────────────────────

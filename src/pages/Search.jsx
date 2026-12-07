@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, downloadExport, fmtDate, numberFmt, providerLabel } from '../api.js'
 import { useAuth } from '../auth.js'
 import {
@@ -25,15 +25,24 @@ export default function SearchPage() {
   const { session, refresh } = useAuth()
   const toast = useToast()
   const { searchId: routeSearchId } = useParams()
+  const [urlParams] = useSearchParams()
   const limits = session?.plan?.limits || {}
 
   const [meta, setMeta] = useState(null)
   const [countries, setCountries] = useState([])
-  const [country, setCountry] = useState('')
+  const [country, setCountry] = useState(() => {
+    const fromUrl = urlParams.get('country')
+    if (fromUrl) return fromUrl
+    try {
+      return localStorage.getItem('agentfox.country') || ''
+    } catch {
+      return ''
+    }
+  })
   const [region, setRegion] = useState('')
   const [cities, setCities] = useState([])
   const [categories, setCategories] = useState([])
-  const [keyword, setKeyword] = useState('')
+  const [keyword, setKeyword] = useState(() => urlParams.get('q') || '')
   const [customCategory, setCustomCategory] = useState('')
   const [limit, setLimit] = useState(25)
   const [advancedOpen, setAdvancedOpen] = useState(false)
@@ -107,6 +116,13 @@ export default function SearchPage() {
       setLoadingRows(false)
     }
   }, [filters, sort, toast])
+
+  // A topbar search lands on /app/search?q=… — keep the form in sync when the
+  // query changes without remounting the page.
+  useEffect(() => {
+    const q = urlParams.get('q')
+    if (q !== null) setKeyword(q)
+  }, [urlParams])
 
   useEffect(() => {
     if (routeSearchId) loadResults(Number(routeSearchId))
