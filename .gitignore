@@ -10,3 +10,6 @@ site/downloads/*.dmg
 site/downloads/*.zip
 site-dist/
 .secrets/
+
+# local upload token for R2 installer uploads
+.upload-token
