@@ -133,7 +133,16 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url)
 
-    if (url.pathname === `/downloads/${INSTALLER_NAME}`) {
+    // The installer name contains a space, so browsers request it as %20.
+    // Decode the path before matching, or the route never hits.
+    let pathname = url.pathname
+    try {
+      pathname = decodeURIComponent(url.pathname)
+    } catch {
+      pathname = url.pathname
+    }
+
+    if (pathname === `/downloads/${INSTALLER_NAME}`) {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } })
       }
