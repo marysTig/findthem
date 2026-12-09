@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { api, fmtDate } from '../api.js'
 import { useAuth } from '../auth.js'
 import { Card, CardHeader, Icon, useToast } from '../components.jsx'
+import { isDesktop } from '../desktop.js'
+import { readGooglePlacesKey, saveGooglePlacesKey } from '../lib/providers.js'
 
 export default function Profile() {
   const { session, refresh, logout } = useAuth()
@@ -9,11 +11,46 @@ export default function Profile() {
   const user = session?.user
   const [form, setForm] = useState({ fullName: '', company: '', country: '' })
   const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '', confirm: '' })
+  const [places, setPlaces] = useState({ saved: false, draft: '' })
   const [busy, setBusy] = useState('')
 
   useEffect(() => {
     if (user) setForm({ fullName: user.fullName || '', company: user.company || '', country: user.country || '' })
   }, [user])
+
+  useEffect(() => {
+    if (!isDesktop) return
+    readGooglePlacesKey()
+      .then((key) => setPlaces({ saved: Boolean(key), draft: '' }))
+      .catch(() => setPlaces({ saved: false, draft: '' }))
+  }, [])
+
+  const savePlacesKey = async (event) => {
+    event.preventDefault()
+    setBusy('places')
+    try {
+      const result = await saveGooglePlacesKey(places.draft)
+      setPlaces({ saved: Boolean(result?.configured), draft: '' })
+      toast.push(result?.configured ? 'Google Places key saved on this computer' : 'Google Places key removed', 'success')
+    } catch (err) {
+      toast.push(err.message, 'error')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const removePlacesKey = async () => {
+    setBusy('places')
+    try {
+      await saveGooglePlacesKey('')
+      setPlaces({ saved: false, draft: '' })
+      toast.push('Google Places key removed', 'success')
+    } catch (err) {
+      toast.push(err.message, 'error')
+    } finally {
+      setBusy('')
+    }
+  }
 
   const saveProfile = async (event) => {
     event.preventDefault()
@@ -135,6 +172,49 @@ export default function Profile() {
                 {busy === 'password' ? 'Updating…' : 'Update password'}
               </button>
             </form>
+          </Card>
+
+          <Card>
+            <CardHeader title="Search engine" subtitle="Your own Google Places API key." />
+            {isDesktop ? (
+              <form className="stack gap-16" onSubmit={savePlacesKey}>
+                <label className="field">
+                  <span className="field-label">Google Places API key</span>
+                  <input
+                    className="input"
+                    type="password"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={places.saved ? '•••••••• saved' : 'AIza…'}
+                    value={places.draft}
+                    onChange={(e) => setPlaces({ ...places, draft: e.target.value })}
+                  />
+                  <span className="small muted">
+                    {places.saved
+                      ? 'A key is saved on this computer. Paste a new one to replace it.'
+                      : 'Without a key, the app reads Google Maps in a browser instead.'}
+                  </span>
+                </label>
+                <div className="row gap-8">
+                  <button className="btn btn-primary" disabled={busy === 'places' || !places.draft.trim()}>
+                    {busy === 'places' ? 'Saving…' : 'Save key'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={removePlacesKey}
+                    disabled={busy === 'places' || !places.saved}
+                  >
+                    Remove
+                  </button>
+                </div>
+                <span className="small muted">
+                  The key is encrypted with your OS account and stays on this computer.
+                </span>
+              </form>
+            ) : (
+              <p className="small muted">Open the desktop app to add a Google Places API key.</p>
+            )}
           </Card>
 
           <Card>

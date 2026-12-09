@@ -40,25 +40,32 @@ signing, notarization, updates and the release workflow.
 
 `server/providers/` is the modular provider layer. A provider exposes `search({ country, region,
 cities, categories, keyword, limit })` and returns normalised records; `server/providers/index.js`
-selects one (`DATA_PROVIDER=auto|overpass|demo`).
+selects one (`DATA_PROVIDER=auto|google_places|google_maps|demo`).
 
 | Provider | Licence | Commercial export |
 | --- | --- | --- |
-| `photon` — OpenStreetMap via Photon | ODbL 1.0, attribution required | yes (attribution column in every export) |
-| `overpass` — OpenStreetMap Overpass API | ODbL 1.0, attribution required | yes (attribution column in every export) |
+| `google_places` — Google Places API (Text Search New) | Google Maps Platform Terms | yes |
+| `google_maps` — Google Maps read in a headless browser | Google Maps page content | no |
 | `demo` | FindThem-generated sample records | yes, but every row is labelled `DEMO SAMPLE — not a real business` |
 
-With `DATA_PROVIDER=auto` the live sources are tried in order — Photon, then Overpass — and the
-first one that returns records wins. Demo data is used only when no live source answers, and the
-search always explains which sources were tried.
+With `DATA_PROVIDER=auto` the engines are tried in order — Google Places API first, then the Google
+Maps browser engine — and the first one that returns records wins. Demo data is used only when no
+live engine answers, and the search always explains which engines were tried.
 
-Photon returns real business names, categories, addresses and coordinates from OpenStreetMap. It does
-not expose phone/email/website, so those fields stay empty (and cost score) instead of being invented;
-the Overpass provider fills them when an instance is reachable.
+**Engine 1 — Google Places API.** Used when `GOOGLE_PLACES_API_KEY` is set. The app calls
+`https://places.googleapis.com/v1/places:searchText` and stores the name, address, phone, website,
+rating and coordinates that Google returns.
+
+**Engine 2 — Google Maps in a browser.** Used when no key is set. Playwright (`playwright-core`) opens
+the Edge or Chrome browser already installed on the machine, loads Google Maps, scrolls the result
+list and reads the visible cards. The first results are opened to read the phone and website Google
+shows. Scraping is not covered by the Google Maps Platform terms, so these leads are marked as not
+allowed for commercial export.
 
 Every record stores its `source`, `source_url`, `verification_status` and `last_verified_at`.
 
-- Google Maps is deliberately **not** scraped.
+Settings: `GOOGLE_PLACES_API_KEY`, `GOOGLE_MAPS_CHANNELS` (default `msedge,chrome`),
+`GOOGLE_MAPS_HEADLESS=0` to watch the browser, `GOOGLE_MAPS_DETAIL_MAX` (default 8).
 - `demo` records are prefixed `[Demo]`, carry no phone/email/website/address, and are labelled in
   the UI and in every exported row. They are FindThem sample data, never third-party records.
 - Website accessibility is only claimed after a real HTTP check (`POST /api/businesses/:id/verify`).

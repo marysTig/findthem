@@ -39,7 +39,7 @@ const emailB = `smoke.other.${stamp}@leadatlas.test`
 const meta = await call('GET', '/api/meta', undefined, { expect: 200 })
 ok('meta exposes categories', (meta.data.categories || []).length >= 11, `${meta.data.categories?.length} categories`)
 ok('meta exposes providers', (meta.data.providers || []).length >= 3)
-ok('live provider is configured', (meta.data.providers || []).some((p) => p.id === 'photon' && p.configured))
+ok('live provider is configured', (meta.data.providers || []).some((p) => p.id !== 'demo' && p.configured))
 ok('billing reported as pending', meta.data.payment?.configured === false, meta.data.payment?.missing?.join(','))
 
 // 2. protected route needs auth

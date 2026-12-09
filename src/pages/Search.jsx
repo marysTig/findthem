@@ -387,8 +387,8 @@ export default function SearchPage() {
 
           <div className="row between wrap gap-12">
             <p className="small muted">
-              Live data: {meta.providers.find((p) => p.id !== 'demo')?.configured ? 'OpenStreetMap (ODbL)' : 'unavailable — demo mode'} ·{' '}
-              {meta.providers.find((p) => p.id !== 'demo')?.license}
+              Live data: {meta.providers.find((p) => p.id !== 'demo' && p.configured)?.label || 'unavailable — demo mode'} ·{' '}
+              {meta.providers.find((p) => p.id !== 'demo' && p.configured)?.license}
             </p>
             <button className="btn btn-primary" disabled={running}>
               <Icon name="search" size={16} /> {running ? 'Searching…' : 'Search businesses'}
@@ -419,7 +419,7 @@ export default function SearchPage() {
             subtitle={
               <>
                 {numberFmt(paging.total)} result(s) · source: {providerLabel(searchInfo.provider)}
-                {searchInfo.mode === 'demo' ? ' · recorded demo records only' : ' · live records (ODbL)'}
+                {searchInfo.mode === 'demo' ? ' · recorded demo records only' : ' · live records'}
               </>
             }
             actions={

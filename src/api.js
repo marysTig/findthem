@@ -2,7 +2,7 @@ import * as XLSX from 'xlsx'
 import { supabase } from './supabase.js'
 import { CATEGORIES, PLANS, PLAN_LIST, PAYMENT_STATUS, categoryLabel, limitsOf, can } from './lib/catalog.js'
 import { scoreLead, scoreBand } from './lib/scoring.js'
-import { runSearch, fetchOsmElement, contactFromTags, osmObjectUrl } from './lib/providers.js'
+import { runSearch, fetchPlaceDetails, placesConfigured, mapsConfigured } from './lib/providers.js'
 import { COUNTRIES } from '../server/geo.js'
 
 /**
@@ -11,7 +11,7 @@ import { COUNTRIES } from '../server/geo.js'
  * This module keeps the exact `api(path, { method, body })` contract the pages
  * already use, but every call is answered by Supabase (Auth + Postgres with row
  * level security) instead of the old Bun server. Nothing leaves the device
- * except the OpenStreetMap/Photon queries needed to discover businesses.
+ * except the Google Places / Google Maps queries needed to discover businesses.
  */
 
 export class ApiError extends Error {
@@ -24,8 +24,8 @@ export class ApiError extends Error {
 }
 
 const SOURCE_LABELS = {
-  photon: 'OpenStreetMap (Photon)',
-  overpass: 'OpenStreetMap (Overpass)',
+  google_places: 'Google Places API',
+  google_maps: 'Google Maps (browser)',
   demo: 'FindThem demo',
 }
 
@@ -554,7 +554,7 @@ const toExportRows = (leads) =>
     email: l.email || '',
     website: l.website || '',
     source: l.sourceLabel || l.source || '',
-    license: l.source === 'demo' ? 'FindThem sample data' : '© OpenStreetMap contributors (ODbL 1.0)',
+    license: l.source === 'demo' ? 'FindThem sample data' : 'Google Maps Platform',
     dataType: l.source === 'demo' ? 'DEMO SAMPLE — not a real business' : 'Live provider data',
     verification: l.verificationStatus || 'unverified',
     score: l.qualityScore ?? 0,
@@ -638,13 +638,22 @@ export async function api(path, { method = 'GET', body } = {}) {
       plans: PLAN_LIST,
       providers: [
         {
-          id: 'photon',
-          label: 'OpenStreetMap (Photon)',
-          license: 'ODbL 1.0 — © OpenStreetMap contributors',
+          id: 'google_places',
+          label: 'Google Places API',
+          license: 'Google Maps Platform Terms of Service',
           allowsCommercialExport: true,
           enabled: true,
-          configured: true,
-          notes: 'Live business search over OpenStreetMap through the Photon API.',
+          configured: await placesConfigured(),
+          notes: 'Official Google Places API (Text Search New). Used when a Google Places API key is set.',
+        },
+        {
+          id: 'google_maps',
+          label: 'Google Maps (browser)',
+          license: 'Google Maps page content',
+          allowsCommercialExport: false,
+          enabled: true,
+          configured: mapsConfigured(),
+          notes: 'Fallback engine: a headless browser reads the Google Maps results when no API key is set.',
         },
         {
           id: 'demo',
@@ -658,7 +667,7 @@ export async function api(path, { method = 'GET', body } = {}) {
       ],
       payment: PAYMENT_STATUS,
       defaultProvider: 'auto',
-      attribution: 'Business data from OpenStreetMap is © OpenStreetMap contributors, available under the ODbL 1.0 licence.',
+      attribution: 'Business data comes from Google (Google Places API or Google Maps).',
     }
   }
 
@@ -952,29 +961,31 @@ export async function downloadExport(payload) {
 async function refreshSource(user, businessId) {
   const { data: business } = await supabase.from('businesses').select('*').eq('id', businessId).maybeSingle()
   if (!business) throw new ApiError('Lead not found', 404)
-  if (!['photon', 'overpass'].includes(business.source)) {
-    throw new ApiError('This lead does not come from a refreshable OpenStreetMap source')
+  if (!['google_places', 'google_maps'].includes(business.source)) {
+    throw new ApiError('This lead does not come from a refreshable Google source')
   }
 
-  const element = await fetchOsmElement(business.source_id)
-  if (!element) throw new ApiError('The source record could not be read from OpenStreetMap right now', 502)
+  let detail
+  try {
+    detail = await fetchPlaceDetails({ source: business.source, sourceId: business.source_id, sourceUrl: business.source_url })
+  } catch (err) {
+    throw new ApiError(`The Google record could not be read right now (${err.message})`, 502)
+  }
 
-  const contact = contactFromTags(element.tags)
-  const found = [contact.phone && 'phone', contact.email && 'email', contact.website && 'website'].filter(Boolean)
+  const found = [detail.phone && 'phone', detail.website && 'website'].filter(Boolean)
   const note = found.length
-    ? `Refreshed from OpenStreetMap on ${new Date().toISOString().slice(0, 10)}. Published contact details: ${found.join(', ')}.`
-    : `Refreshed from OpenStreetMap on ${new Date().toISOString().slice(0, 10)}. The source entry publishes no phone, email or website.`
+    ? `Refreshed from Google on ${new Date().toISOString().slice(0, 10)}. Published contact details: ${found.join(', ')}.`
+    : `Refreshed from Google on ${new Date().toISOString().slice(0, 10)}. Google publishes no phone or website for this business.`
 
   const patch = {
-    phone: contact.phone || business.phone,
-    email: contact.email || business.email,
-    website: contact.website || business.website,
-    address: contact.address || business.address,
-    city: contact.city || business.city,
+    phone: detail.phone || business.phone,
+    website: detail.website || business.website,
+    address: detail.address || business.address,
+    city: detail.city || business.city,
     verification_status: 'source_verified',
     verification_note: note,
     last_verified_at: new Date().toISOString(),
-    raw_json: element.tags,
+    raw_json: detail.raw || {},
   }
 
   const { score, breakdown } = scoreLead({ ...business, ...patch }, {})
@@ -987,8 +998,8 @@ async function refreshSource(user, businessId) {
     updated: { phone: patch.phone, email: patch.email, website: patch.website, address: patch.address, city: patch.city },
     found,
     note,
-    sourceUrl: osmObjectUrl(business.source_id),
-    sourceEditedAt: element.timestamp,
+    sourceUrl: detail.sourceUrl || business.source_url,
+    sourceEditedAt: null,
     lead: leadFrom(updated),
   }
 }
@@ -1166,4 +1177,4 @@ export const fmtDateTime = (iso) => {
 export const numberFmt = (n) => Number(n || 0).toLocaleString()
 
 export const providerLabel = (id) =>
-  ({ demo: 'Demo data', overpass: 'OpenStreetMap (Overpass)', photon: 'OpenStreetMap (Photon)' }[id] || id || '—')
+  ({ demo: 'Demo data', google_places: 'Google Places API', google_maps: 'Google Maps (browser)' }[id] || id || '—')

@@ -1,158 +1,222 @@
-// Live OpenStreetMap discovery executed in the renderer (no server needed).
+// Live business discovery executed in the renderer (no server needed).
 //
-// Photon (photon.komoot.io) indexes OSM places and accepts an osm_tag filter, so
-// it works without an API key. Licence: ODbL 1.0 — © OpenStreetMap contributors.
-// Only fields actually present in OSM are used; nothing is invented.
+// Engine 1 — Google Places API (Text Search New), used when a Google Places
+// API key is set. Engine 2 — Google Maps in a headless browser, used when no
+// key is set; the Electron main process runs it and returns the records.
+// Only fields Google publishes are stored; nothing is invented.
 
 import { categoryLabel } from './catalog.js'
 
-const PHOTON_URL = (import.meta.env.VITE_PHOTON_URL || 'https://photon.komoot.io').replace(/\/$/, '')
-const OSM_API = (import.meta.env.VITE_OSM_API_URL || 'https://api.openstreetmap.org/api/0.6').replace(/\/$/, '')
-const RADIUS_M = Number(import.meta.env.VITE_PHOTON_RADIUS_M || 8000)
-const MAX_REQUESTS = 4
-const MIN_GAP_MS = 700
+const PLACES_URL = 'https://places.googleapis.com/v1/places:searchText'
 
-const TAGS = {
-  restaurants: { tag: 'amenity:restaurant', query: 'restaurant', alt: 'cafe' },
-  hotels: { tag: 'tourism:hotel', query: 'hotel' },
-  dentists: { tag: 'amenity:dentist', query: 'dentist' },
-  clinics: { tag: 'amenity:clinic', query: 'clinic' },
-  real_estate: { tag: 'office:estate_agent', query: 'real estate' },
-  car_dealerships: { tag: 'shop:car', query: 'car' },
-  construction: { tag: 'office:construction_company', query: 'construction' },
-  beauty_salons: { tag: 'shop:beauty', query: 'beauty' },
-  gyms: { tag: 'leisure:fitness_centre', query: 'gym' },
-  retail: { tag: 'shop:clothes', query: 'clothes', alt: 'boutique' },
-  marketing: { tag: 'office:advertising_agency', query: 'advertising', alt: 'marketing' },
-}
+const FIELDS = [
+  'id',
+  'displayName',
+  'formattedAddress',
+  'addressComponents',
+  'location',
+  'nationalPhoneNumber',
+  'internationalPhoneNumber',
+  'websiteUri',
+  'googleMapsUri',
+  'rating',
+  'userRatingCount',
+  'businessStatus',
+  'primaryTypeDisplayName',
+]
 
-const OSM_TYPE = { N: 'node', W: 'way', R: 'relation' }
+const FIELD_MASK = FIELDS.map((f) => `places.${f}`).join(',')
 
-let lastCall = 0
+const bridge = typeof window !== 'undefined' ? window.findthem : undefined
 
-async function pause() {
-  const wait = Math.max(0, lastCall + MIN_GAP_MS - Date.now())
-  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
-  lastCall = Date.now()
-}
+let keyPromise = null
 
-function bboxFor(lat, lon) {
-  const dLat = RADIUS_M / 111320
-  const dLon = RADIUS_M / (111320 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)))
-  return { values: [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map((v) => v.toFixed(6)), lat, lon, dLat, dLon }
-}
-
-async function call(params) {
-  await pause()
-  const url = new URL(`${PHOTON_URL}/api/`)
-  for (const [k, v] of Object.entries(params)) {
-    if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v)
+/** The Google Places key comes from the desktop shell, or from the build env. */
+export function googlePlacesKey() {
+  if (!keyPromise) {
+    keyPromise = (async () => {
+      const fromEnv = import.meta.env.VITE_GOOGLE_PLACES_API_KEY || ''
+      if (fromEnv) return fromEnv
+      try {
+        const config = await bridge?.getConfig?.()
+        return config?.googlePlacesKey || ''
+      } catch {
+        return ''
+      }
+    })()
   }
-  const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) })
-  if (!res.ok) throw new Error(`Photon responded with HTTP ${res.status}`)
-  const body = await res.json()
-  if (!body || !Array.isArray(body.features)) throw new Error('Photon returned an unexpected payload')
-  return body.features
+  return keyPromise
 }
 
-async function locate(city, region, country) {
-  const query = [city, region, country].filter(Boolean).join(', ')
-  if (!query) throw new Error('A city is required for a live search')
-  const features = await call({ q: query, limit: 1, lang: 'en' })
-  const first = features[0]
-  if (!first?.geometry?.coordinates) throw new Error(`Location “${query}” could not be found`)
-  const [lon, lat] = first.geometry.coordinates
-  return { lat, lon, display: first.properties?.name || query }
+export async function placesConfigured() {
+  return Boolean(await googlePlacesKey())
 }
 
-export async function searchPhoton({ country, region, cities = [], categories = [], keyword, customCategory, limit = 25 }) {
-  const place = await locate(cities[0] || '', region, country)
-  const box = bboxFor(place.lat, place.lon)
+/** Saves the user's own Google Places key on this computer, encrypted by the OS. */
+export async function saveGooglePlacesKey(value) {
+  if (!bridge?.setPlacesKey) throw new Error('Saving a Google Places key needs the desktop app')
+  const result = await bridge.setPlacesKey(value)
+  keyPromise = null
+  return result
+}
 
-  const wanted = categories.length ? categories.slice(0, MAX_REQUESTS) : []
-  const plans = wanted.length
-    ? wanted.map((cat) => ({
-      catKey: cat,
-      tag: TAGS[cat]?.tag,
-      query: customCategory || keyword || TAGS[cat]?.query || categoryLabel(cat).toLowerCase(),
-      alt: TAGS[cat]?.alt,
-    }))
-    : [{ catKey: 'custom', tag: undefined, query: customCategory || keyword || 'business' }]
+export async function clearGooglePlacesKey() {
+  return saveGooglePlacesKey('')
+}
 
-  const perRequest = Math.min(Math.max(Math.ceil(limit / plans.length), 5), 30)
+/** Reads the saved key again (used to show its state on the profile page). */
+export async function readGooglePlacesKey() {
+  keyPromise = null
+  return googlePlacesKey()
+}
+
+export function mapsConfigured() {
+  return Boolean(bridge?.scrapeMaps)
+}
+
+function component(place, type) {
+  const hit = (place.addressComponents || []).find((c) => (c.types || []).includes(type))
+  return hit?.longText || hit?.shortText || null
+}
+
+function toRecord(place, ctx) {
+  const cat = ctx.categoryKey || ctx.categories[0] || 'custom'
+  return {
+    source: 'google_places',
+    source_id: place.id,
+    name: place.displayName?.text || '',
+    category_key: cat,
+    category_label: place.primaryTypeDisplayName?.text || categoryLabel(cat),
+    country: component(place, 'country') || ctx.country || null,
+    region: component(place, 'administrative_area_level_1') || ctx.region || null,
+    city:
+      component(place, 'locality') ||
+      component(place, 'postal_town') ||
+      component(place, 'administrative_area_level_2') ||
+      ctx.city ||
+      null,
+    address: place.formattedAddress || null,
+    phone: place.nationalPhoneNumber || place.internationalPhoneNumber || null,
+    email: null,
+    website: place.websiteUri || null,
+    latitude: place.location?.latitude ?? null,
+    longitude: place.location?.longitude ?? null,
+    source_url: place.googleMapsUri || null,
+    verification_status: 'source_verified',
+    verification_note: `Read from Google Places on ${new Date().toISOString().slice(0, 10)}.`,
+    last_verified_at: new Date().toISOString(),
+    raw: place,
+  }
+}
+
+export async function searchGooglePlaces({
+  country,
+  region,
+  cities = [],
+  categories = [],
+  keyword,
+  customCategory,
+  limit = 25,
+}) {
+  const token = await googlePlacesKey()
+  if (!token) throw new Error('No Google Places API key is set')
+
+  const place = [cities[0], region, country].filter(Boolean).join(', ')
+  if (!place) throw new Error('A city is required for a Google Places search')
+
+  const freeText = customCategory || keyword
+  const terms = freeText
+    ? [{ term: freeText, categoryKey: categories[0] || 'custom' }]
+    : (categories.length ? categories : ['custom']).map((cat) => ({ term: categoryLabel(cat), categoryKey: cat }))
+
+  const perTerm = Math.min(Math.max(Math.ceil(limit / terms.length), 1), 60)
   const records = []
   const seen = new Set()
   const failures = []
 
-  for (const plan of plans) {
+  for (const { term, categoryKey } of terms) {
     try {
-      let features = await call({ q: plan.query, limit: perRequest, bbox: box.values.join(','), osm_tag: plan.tag, lang: 'en' })
-      if (features.length === 0 && plan.alt) {
-        features = await call({ q: plan.alt, limit: perRequest, bbox: box.values.join(','), osm_tag: plan.tag, lang: 'en' })
-      }
-      for (const feature of features) {
-        const props = feature.properties || {}
-        const [lon, lat] = feature.geometry?.coordinates || []
-        if (!props.name || typeof lat !== 'number') continue
-        if (Math.abs(lat - box.lat) > box.dLat * 1.5 || Math.abs(lon - box.lon) > box.dLon * 1.5) continue
-
-        const osmType = OSM_TYPE[props.osm_type] || String(props.osm_type || '').toLowerCase()
-        const sourceId = `${osmType}/${props.osm_id}`
-        if (seen.has(sourceId)) continue
-        seen.add(sourceId)
-
-        const catKey = plan.catKey === 'custom'
-          ? inferCategory(props.osm_key, props.osm_value, categories)
-          : plan.catKey
-        const street = [props.housenumber, props.street].filter(Boolean).join(' ')
-
-        records.push({
-          source: 'photon',
-          source_id: sourceId,
-          name: props.name,
-          category_key: catKey,
-          category_label: catKey === 'custom'
-            ? [props.osm_key, props.osm_value].filter(Boolean).join(':') || 'Business'
-            : categoryLabel(catKey),
-          country: props.country || country || null,
-          region: props.state || region || null,
-          city: props.city || cities[0] || null,
-          address: street
-            ? [street, props.postcode].filter(Boolean).join(', ')
-            : [props.locality, props.district].filter(Boolean).join(', ') || null,
-          phone: null,
-          email: null,
-          website: null,
-          latitude: lat,
-          longitude: lon,
-          source_url: `https://www.openstreetmap.org/${sourceId}`,
-          verification_status: 'source_verified',
-          verification_note: `Record confirmed in OpenStreetMap on ${new Date().toISOString().slice(0, 10)}. No phone, email or website is published in the source entry.`,
-          last_verified_at: new Date().toISOString(),
-          raw: props,
+      let pageToken = null
+      let fetched = 0
+      do {
+        const body = { textQuery: `${term} in ${place}`, pageSize: 20, languageCode: 'en' }
+        if (pageToken) body.pageToken = pageToken
+        const res = await fetch(PLACES_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': token,
+            'X-Goog-FieldMask': FIELD_MASK,
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(20000),
         })
-        if (records.length >= limit) break
-      }
+        const text = await res.text()
+        if (!res.ok) {
+          let detail = text
+          try {
+            detail = JSON.parse(text)?.error?.message || text
+          } catch {
+            /* keep raw text */
+          }
+          throw new Error(`HTTP ${res.status}: ${String(detail).slice(0, 160)}`)
+        }
+        const data = JSON.parse(text)
+        for (const found of data.places || []) {
+          if (!found?.id || seen.has(found.id)) continue
+          seen.add(found.id)
+          records.push(toRecord(found, { country, region, city: cities[0], categories, categoryKey }))
+          fetched += 1
+          if (fetched >= perTerm || records.length >= limit) break
+        }
+        pageToken = data.nextPageToken || null
+      } while (pageToken && fetched < perTerm && records.length < limit)
     } catch (err) {
-      failures.push(`${plan.catKey}: ${err.message}`)
+      failures.push(`${term}: ${err.message}`)
     }
     if (records.length >= limit) break
   }
 
-  if (records.length === 0 && failures.length === plans.length) {
-    throw new Error(`Photon query failed (${failures.join('; ')})`)
+  if (records.length === 0 && failures.length) {
+    throw new Error(`Google Places query failed (${failures.join('; ')})`)
   }
 
-  await enrichContacts(records)
-
   return {
-    provider: 'photon',
+    provider: 'google_places',
     mode: 'live',
     records,
     note: records.length
-      ? `Live data from OpenStreetMap via Photon (ODbL). ${records.length} business record(s) found near ${place.display}. Contact details are only present when published in OpenStreetMap.`
-      : `Live Photon query found no matching business near ${place.display}. Try another category, a larger city or a keyword.`,
-    attribution: '© OpenStreetMap contributors (ODbL)',
+      ? `Live data from the Google Places API. ${records.length} business record(s) found for “${place}”.`
+      : `The Google Places API returned no business for “${place}”. Try another category, a larger city or a keyword.`,
+    attribution: 'Business data from Google Maps Platform (Google Places API).',
+  }
+}
+
+/** Engine 2: the desktop shell opens Google Maps in a headless browser. */
+export async function searchGoogleMaps(params) {
+  if (!bridge?.scrapeMaps) {
+    throw new Error('The Google Maps browser engine needs the desktop app')
+  }
+  const place = [params.cities?.[0], params.region, params.country].filter(Boolean).join(', ')
+  if (!place) throw new Error('A city is required for a Google Maps search')
+
+  const term =
+    params.customCategory || params.keyword || (params.categories?.length ? categoryLabel(params.categories[0]) : 'business')
+
+  const result = await bridge.scrapeMaps({
+    term,
+    limit: params.limit || 25,
+    country: params.country || null,
+    region: params.region || null,
+    city: params.cities?.[0] || null,
+    categories: params.categories || [],
+  })
+  return {
+    provider: 'google_maps',
+    mode: 'live',
+    records: result.records || [],
+    note: result.note || `Live data read from Google Maps in a browser.`,
+    attribution: 'Business data read from Google Maps.',
   }
 }
 
@@ -194,117 +258,47 @@ export async function searchDemo({ country, region, cities = [], categories = []
     provider: 'demo',
     mode: 'demo',
     records: records.slice(0, limit),
-    note: 'Demo mode is active: these are sample records, not real businesses. No phone, email, website or address is fabricated. Connect OpenStreetMap (default) or a licensed data API for live data.',
+    note: 'Demo mode is active: these are sample records, not real businesses. No phone, email, website or address is fabricated. Add a Google Places API key, or run the desktop app, for live data.',
   }
 }
 
-/** `auto`: try Photon, fall back to clearly labelled demo records. */
+/** `auto`: Google Places API, then the Google Maps browser engine, then demo. */
 export async function runSearch(params) {
-  try {
-    const result = await searchPhoton(params)
-    if (result.records.length > 0) return result
-    const fallback = await searchDemo(params)
-    return {
-      ...fallback,
-      note: `Photon returned no records near the requested place. Clearly labelled demo records are shown instead. ${fallback.note}`,
-    }
-  } catch (err) {
-    const fallback = await searchDemo(params)
-    return {
-      ...fallback,
-      note: `No live source returned records (${err.message}). Clearly labelled demo records are shown instead. ${fallback.note}`,
-    }
-  }
-}
+  const problems = []
 
-// ─── OSM contact enrichment ─────────────────────────────────────────────────
-
-function throttle(gap = 120) {
-  const wait = Math.max(0, lastCall + gap - Date.now())
-  lastCall = Date.now() + wait
-  return wait > 0 ? new Promise((resolve) => setTimeout(resolve, wait)) : Promise.resolve()
-}
-
-export async function fetchOsmElement(sourceId) {
-  const [type, id] = String(sourceId || '').split('/')
-  if (!type || !id || !['node', 'way', 'relation'].includes(type)) return null
-  await throttle()
-  const res = await fetch(`${OSM_API}/${type}/${id}.json`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) })
-  if (!res.ok) return null
-  const body = await res.json().catch(() => null)
-  const element = body?.elements?.[0]
-  if (!element) return null
-  return { tags: element.tags || {}, timestamp: element.timestamp || null, lat: element.lat ?? element.center?.lat ?? null, lon: element.lon ?? element.center?.lon ?? null }
-}
-
-function pick(tags, keys) {
-  for (const key of keys) {
-    const value = tags[key]
-    if (value && String(value).trim()) return String(value).trim()
-  }
-  return null
-}
-
-function normalizeWebsite(raw) {
-  if (!raw) return null
-  const value = String(raw).trim()
-  if (!value || value.includes(' ')) return null
-  if (/^https?:\/\//i.test(value)) return value
-  if (/^[\w.-]+\.[a-z]{2,}/i.test(value)) return `https://${value}`
-  return null
-}
-
-export function contactFromTags(tags = {}) {
-  const street = [pick(tags, ['addr:housenumber', 'contact:housenumber']), pick(tags, ['addr:street', 'contact:street'])]
-    .filter(Boolean)
-    .join(' ')
-  const postcode = pick(tags, ['addr:postcode', 'contact:postcode'])
-  const address = pick(tags, ['addr:full']) || (street ? [street, postcode].filter(Boolean).join(', ') : null)
-  return {
-    phone: pick(tags, ['phone', 'contact:phone', 'contact:mobile', 'mobile']),
-    email: pick(tags, ['email', 'contact:email']),
-    website: normalizeWebsite(pick(tags, ['website', 'contact:website', 'url', 'contact:url'])),
-    address,
-    city: pick(tags, ['addr:city', 'contact:city']),
-    postcode,
-  }
-}
-
-export const osmObjectUrl = (sourceId) => `https://www.openstreetmap.org/${sourceId}`
-
-async function enrichContacts(records) {
-  const max = Math.min(15, records.length)
-  const budget = Date.now() + 12000
-  for (let i = 0; i < max; i++) {
-    if (Date.now() > budget) break
-    const record = records[i]
+  if (await placesConfigured()) {
     try {
-      const element = await fetchOsmElement(record.source_id)
-      if (!element) continue
-      const contact = contactFromTags(element.tags)
-      if (contact.phone) record.phone = contact.phone
-      if (contact.email) record.email = contact.email
-      if (contact.website) record.website = contact.website
-      if (contact.address) record.address = contact.address
-      if (contact.city) record.city = contact.city
-      const extras = []
-      if (contact.phone) extras.push('phone')
-      if (contact.email) extras.push('email')
-      if (contact.website) extras.push('website')
-      if (extras.length) {
-        record.verification_note = `Confirmed in OpenStreetMap on ${new Date().toISOString().slice(0, 10)}. Published contact details found: ${extras.join(', ')}.`
-      }
-      record.raw = element.tags
-    } catch {
-      /* keep the record as-is */
+      const result = await searchGooglePlaces(params)
+      if (result.records.length > 0) return result
+      problems.push('google_places: no records')
+    } catch (err) {
+      problems.push(`google_places: ${err.message}`)
     }
+  } else {
+    problems.push('google_places: no API key')
+  }
+
+  if (mapsConfigured()) {
+    try {
+      const result = await searchGoogleMaps(params)
+      if (result.records.length > 0) return result
+      problems.push('google_maps: no records')
+    } catch (err) {
+      problems.push(`google_maps: ${err.message}`)
+    }
+  } else {
+    problems.push('google_maps: needs the desktop app')
+  }
+
+  const fallback = await searchDemo(params)
+  return {
+    ...fallback,
+    note: `No live source returned records (${problems.join(' | ')}). Clearly labelled demo records are shown instead. ${fallback.note}`,
   }
 }
 
-function inferCategory(osmKey, osmValue, selected) {
-  for (const cat of selected) {
-    const candidate = TAGS[cat]
-    if (candidate && candidate.tag === `${osmKey}:${osmValue}`) return cat
-  }
-  return 'custom'
+/** Re-reads one Google record (used by "refresh from source"). */
+export async function fetchPlaceDetails({ source, sourceId, sourceUrl }) {
+  if (!bridge?.placeDetails) throw new Error('Refreshing a lead needs the desktop app')
+  return bridge.placeDetails({ source, sourceId, sourceUrl })
 }

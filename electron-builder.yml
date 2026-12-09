@@ -9,6 +9,7 @@ directories:
 files:
   - dist/**
   - desktop/**
+  - server/**
   - build/icon.png
   - package.json
   - "!**/*.map"

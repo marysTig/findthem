@@ -2,11 +2,12 @@ import { all, get, now, run } from './db.js'
 import { HttpError } from './http.js'
 import { scoreLead, scoreBand } from './scoring.js'
 import { categoryLabel } from './plans.js'
-import { contactFromTags, fetchOsmElement, osmObjectUrl } from './providers/osm.js'
+import { placeDetails as placesDetails } from './providers/googlePlaces.js'
+import { placeDetails as mapsDetails } from './providers/googleMaps.js'
 
 const SOURCE_LABELS = {
-  photon: 'OpenStreetMap (Photon)',
-  overpass: 'OpenStreetMap (Overpass)',
+  google_places: 'Google Places API',
+  google_maps: 'Google Maps (browser)',
   demo: 'FindThem demo',
 }
 
@@ -269,40 +270,41 @@ function normalizeName(name) {
     .replace(/[^a-z0-9]/g, '')
 }
 
-/** Re-reads the OpenStreetMap object behind a lead to pick up published contact fields. */
+/** Re-reads the Google record behind a lead to pick up the contact fields Google publishes. */
 export async function refreshFromSource(businessId) {
   const business = get('SELECT * FROM businesses WHERE id = ?', [businessId])
   if (!business) throw new HttpError(404, 'Lead not found')
-  if (!['photon', 'overpass'].includes(business.source)) {
-    throw new HttpError(400, 'This lead does not come from a refreshable OpenStreetMap source')
+  if (!['google_places', 'google_maps'].includes(business.source)) {
+    throw new HttpError(400, 'This lead does not come from a refreshable Google source')
   }
 
-  const element = await fetchOsmElement(business.source_id)
-  if (!element) throw new HttpError(502, 'The source record could not be read from OpenStreetMap right now')
+  let detail
+  try {
+    detail = business.source === 'google_places'
+      ? await placesDetails({ placeId: business.source_id })
+      : await mapsDetails({ url: business.source_url })
+  } catch (err) {
+    throw new HttpError(502, `The Google record could not be read right now (${err.message})`)
+  }
 
-  const contact = contactFromTags(element.tags)
   const next = {
-    phone: contact.phone || business.phone,
-    email: contact.email || business.email,
-    website: contact.website || business.website,
-    address: contact.address || business.address,
-    city: contact.city || business.city,
+    phone: detail.phone || business.phone,
+    email: business.email,
+    website: detail.website || business.website,
+    address: detail.address || business.address,
+    city: detail.city || business.city,
   }
-  const found = [
-    contact.phone ? 'phone' : null,
-    contact.email ? 'email' : null,
-    contact.website ? 'website' : null,
-  ].filter(Boolean)
+  const found = [detail.phone ? 'phone' : null, detail.website ? 'website' : null].filter(Boolean)
 
   const note = found.length
-    ? `Refreshed from OpenStreetMap on ${new Date().toISOString().slice(0, 10)}. Published contact details: ${found.join(', ')}.`
-    : `Refreshed from OpenStreetMap on ${new Date().toISOString().slice(0, 10)}. The source entry publishes no phone, email or website.`
+    ? `Refreshed from Google on ${new Date().toISOString().slice(0, 10)}. Published contact details: ${found.join(', ')}.`
+    : `Refreshed from Google on ${new Date().toISOString().slice(0, 10)}. Google publishes no phone or website for this business.`
 
   run(
     `UPDATE businesses SET phone = ?, email = ?, website = ?, address = ?, city = ?,
        verification_status = 'source_verified', verification_note = ?, last_verified_at = ?, raw_json = ?
      WHERE id = ?`,
-    [next.phone, next.email, next.website, next.address, next.city, note, now(), JSON.stringify(element.tags), businessId],
+    [next.phone, next.email, next.website, next.address, next.city, note, now(), JSON.stringify(detail.raw || {}), businessId],
   )
   recomputeScores(businessId)
 
@@ -310,8 +312,8 @@ export async function refreshFromSource(businessId) {
     updated: next,
     found,
     note,
-    sourceUrl: osmObjectUrl(business.source_id),
-    sourceEditedAt: element.timestamp,
+    sourceUrl: detail.sourceUrl || business.source_url,
+    sourceEditedAt: null,
     lead: leadRow(get('SELECT * FROM businesses WHERE id = ?', [businessId])),
   }
 }

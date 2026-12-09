@@ -31,7 +31,7 @@ export function toRows(leads) {
     email: l.email || '',
     website: l.website || '',
     source: l.sourceLabel || l.source || '',
-    license: l.source === 'demo' ? 'FindThem sample data' : '© OpenStreetMap contributors (ODbL 1.0)',
+    license: l.source === 'demo' ? 'FindThem sample data' : 'Google Maps Platform',
     dataType: l.source === 'demo' ? 'DEMO SAMPLE — not a real business' : 'Live provider data',
     verification: l.verificationStatus || 'unverified',
     score: l.qualityScore ?? 0,

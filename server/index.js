@@ -777,7 +777,7 @@ function meta() {
     providers: providerStatus(),
     payment: paymentStatus(),
     defaultProvider: process.env.DATA_PROVIDER || 'auto',
-    attribution: 'Business data from OpenStreetMap is © OpenStreetMap contributors, available under the ODbL 1.0 licence.',
+    attribution: 'Business data comes from Google (Google Places API or Google Maps).',
   })
 }
 

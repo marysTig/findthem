@@ -1,14 +1,16 @@
 // Provider registry — add new compliant data sources here.
 
 import * as demo from './demo.js'
-import * as overpass from './overpass.js'
-import * as photon from './photon.js'
+import * as googleMaps from './googleMaps.js'
+import * as googlePlaces from './googlePlaces.js'
 import { all } from '../db.js'
 
-export const REGISTRY = { photon, overpass, demo }
+export const REGISTRY = { google_places: googlePlaces, google_maps: googleMaps, demo }
 
 export function providerStatus() {
-  const rows = all('SELECT * FROM providers ORDER BY CASE id WHEN \'photon\' THEN 0 WHEN \'overpass\' THEN 1 ELSE 2 END')
+  const rows = all(
+    "SELECT * FROM providers ORDER BY CASE id WHEN 'google_places' THEN 0 WHEN 'google_maps' THEN 1 ELSE 2 END",
+  )
   return rows.map((r) => {
     const impl = REGISTRY[r.id]
     return {
@@ -29,27 +31,29 @@ export function activeProviderId() {
 
 export function allowsExport(providerId) {
   const row = all('SELECT allows_commercial_export FROM providers WHERE id = ?', [providerId])[0]
-  return !!row?.allows_commercial_export
+  if (!row) return providerId !== 'demo'
+  return !!row.allows_commercial_export
 }
 
 /**
  * Runs a search through the configured provider.
- * `auto` walks the live sources in order and only falls back to the clearly
- * labelled demo dataset when no live source answers.
+ * `auto` uses the Google Places API when a key is set, then the Google Maps
+ * browser engine, and only falls back to the clearly labelled demo dataset
+ * when neither answers.
  */
 export async function runSearch(params) {
   const mode = activeProviderId()
 
   if (mode === 'demo') return demo.search(params)
-  if (mode === 'overpass') return overpass.search(params)
-  if (mode === 'photon') return photon.search(params)
+  if (mode === 'google_places') return googlePlaces.search(params)
+  if (mode === 'google_maps') return googleMaps.search(params)
 
-  const attempts = [photon, overpass]
+  const attempts = [googlePlaces, googleMaps]
   const problems = []
 
   for (const provider of attempts) {
     if (!provider.isConfigured()) {
-      problems.push(`${provider.key}: disabled`)
+      problems.push(`${provider.key}: not configured`)
       continue
     }
     try {

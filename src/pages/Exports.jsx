@@ -58,9 +58,9 @@ export default function Exports() {
         <div className="alert alert-info slim mt-12">
           <Icon name="shield" size={16} />
           <span>
-            Records are exported only from providers that permit commercial export. OpenStreetMap data carries the
-            required “© OpenStreetMap contributors (ODbL)” attribution column; demo records are written with an
-            explicit “DEMO SAMPLE — not a real business” data-type column.
+            Records are exported only from providers that permit commercial export. Every row keeps its source and
+            licence column; demo records are written with an explicit “DEMO SAMPLE — not a real business” data-type
+            column.
           </span>
         </div>
       </Card>

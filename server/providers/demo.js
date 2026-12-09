@@ -53,6 +53,6 @@ export async function search({ country, region, cities = [], categories = [], ke
     provider: 'demo',
     mode: 'demo',
     records: records.slice(0, limit),
-    note: 'Demo mode is active: these are sample records, not real businesses. No phone, email, website or address is fabricated. Connect OpenStreetMap (default) or a licensed data API for live data.',
+    note: 'Demo mode is active: these are sample records, not real businesses. No phone, email, website or address is fabricated. Add a Google Places API key, or run the desktop app, for live data.',
   }
 }

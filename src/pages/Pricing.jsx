@@ -102,9 +102,9 @@ export default function Pricing({ publicPage = false }) {
         </p>
         <h2>Where the data comes from</h2>
         <p className="muted">
-          AGENT FOX queries a modular provider layer. The default live source is OpenStreetMap (© OpenStreetMap
-          contributors, ODbL), exported with attribution. Additional licensed providers can be plugged in without
-          changing the product. Google Maps scraping is deliberately not supported.
+          AGENT FOX uses the official Google Places API when a Google Places API key is set. Without a key, the
+          desktop app reads the same results from Google Maps in a headless browser. Phone and website are stored
+          only when Google publishes them.
         </p>
       </section>
     </div>

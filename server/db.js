@@ -170,13 +170,15 @@ CREATE INDEX IF NOT EXISTS idx_searches_user ON searches(user_id);
 `)
 
 db.exec(`
+DELETE FROM providers WHERE id IN ('photon', 'overpass');
+
 INSERT INTO providers (id, label, license, allows_commercial_export, enabled, notes) VALUES
   ('demo', 'FindThem demo dataset', 'FindThem-generated sample records', 1, 1,
    'Clearly labelled sample records used when no live provider answers. No phone, email, website or address is fabricated, and every exported row is marked DEMO SAMPLE.'),
-  ('overpass', 'OpenStreetMap (Overpass API)', 'ODbL 1.0 — attribution required', 1, 1,
-   'Public business information from OpenStreetMap. Attribution "© OpenStreetMap contributors" is included in every export.'),
-  ('photon', 'OpenStreetMap (Photon)', 'ODbL 1.0 — attribution required', 1, 1,
-   'Live business search over OpenStreetMap data through the Photon API. Attribution "© OpenStreetMap contributors" is included in every export. Contact details appear only when the OSM entry publishes them.')
+  ('google_places', 'Google Places API', 'Google Maps Platform Terms of Service', 1, 1,
+   'Official Google Places API (Text Search New). Used when GOOGLE_PLACES_API_KEY is set. Phone and website come from Google when the business publishes them.'),
+  ('google_maps', 'Google Maps (browser)', 'Google Maps page content', 0, 1,
+   'Fallback engine: a headless browser opens Google Maps and reads the visible results. Used when no Google Places API key is set. Scraping is not covered by the Google Maps Platform terms.')
 ON CONFLICT(id) DO UPDATE SET
   label = excluded.label, license = excluded.license,
   allows_commercial_export = excluded.allows_commercial_export, notes = excluded.notes;

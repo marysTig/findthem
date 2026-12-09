@@ -7,7 +7,7 @@ API server in the packaged app.
 ```
 src/supabase.js      Supabase client (public URL + publishable key)
 src/api.js           Supabase-backed implementation of the /api/* contract
-src/lib/providers.js Photon + demo discovery and OSM contact enrichment
+src/lib/providers.js Google Places + Google Maps discovery and demo fallback
 src/lib/scoring.js   Lead quality scoring
 src/lib/catalog.js   Categories, plans, feature gating
 supabase/schema.sql  Tables, RLS policies, signup trigger, spend_credits()
@@ -91,7 +91,7 @@ the bundle at build time.
 | --- | --- |
 | `bun server/index.js` with SQLite | Supabase Postgres over PostgREST |
 | Session tokens in the OS keychain | Supabase session in local storage, refreshed automatically |
-| Search executed server-side | Photon/OSM called from the renderer, results written to Postgres |
+| Search executed server-side | Google Places called from the renderer, results written to Postgres |
 | Exports streamed by the server | CSV/XLSX generated in the renderer, then downloaded |
 
 ## Known limits of the direct-to-Supabase model
@@ -101,8 +101,8 @@ the bundle at build time.
 - **Website verification** is a reachability check only: browsers cannot read the
   HTTP status of a cross-origin site.
 - **Exports** refuse demo rows (they are samples, not real businesses) and keep
-  the ODbL attribution column for OpenStreetMap data.
+  the source and licence column for every lead.
 - **Payment** is not connected; `POST /api/billing/checkout` always answers
   `503 pending_configuration` and never simulates a charge.
-- **Photon/OSM** must be reachable from the user's network and allow browser
+- **Google Places** must be reachable from the user's network and allow browser
   requests. If they are blocked, the app falls back to clearly labelled demo rows.

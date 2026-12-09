@@ -12,5 +12,8 @@ contextBridge.exposeInMainWorld('findthem', {
   setToken: (token) => ipcRenderer.invoke('findthem:set-token', token),
   clearToken: () => ipcRenderer.invoke('findthem:clear-token'),
   setApiBase: (url) => ipcRenderer.invoke('findthem:set-api-base', url),
+  setPlacesKey: (key) => ipcRenderer.invoke('findthem:set-places-key', key),
+  scrapeMaps: (payload) => ipcRenderer.invoke('findthem:scrape-maps', payload),
+  placeDetails: (payload) => ipcRenderer.invoke('findthem:place-details', payload),
   quit: () => ipcRenderer.invoke('findthem:quit'),
 })

@@ -15,6 +15,28 @@ const argValue = (name) => {
 }
 const screenshotDir = argValue('--screenshot-dir')
 
+// Development keys (Google Places) can live in .env next to the app.
+// The packaged app does not ship that file; it reads the OS user settings.
+function loadDotEnv() {
+  const candidates = [join(ROOT, '.env'), join(process.resourcesPath || '', '.env')]
+  for (const candidate of candidates) {
+    let text = ''
+    try {
+      text = readFileSync(candidate, 'utf8')
+    } catch {
+      continue
+    }
+    for (const line of text.split(/\r?\n/)) {
+      const match = line.match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$/)
+      if (!match) continue
+      if (process.env[match[1]]) continue
+      process.env[match[1]] = match[2].replace(/^["']|["']$/g, '')
+    }
+  }
+}
+
+loadDotEnv()
+
 app.disableHardwareAcceleration()
 app.setAppUserModelId('com.findthem.desktop')
 app.setName('AGENT FOX')
@@ -35,6 +57,38 @@ function writeSettings(patch) {
   writeFileSync(settingsPath(), JSON.stringify(next, null, 2), { mode: 0o600 })
   return next
 }
+
+// The Google Places key belongs to the user of this computer. It is saved
+// encrypted with the OS keychain (DPAPI / Keychain) inside settings.json.
+function readPlacesKey() {
+  const stored = readSettings().googlePlacesKey
+  if (!stored) return ''
+  if (typeof stored === 'string') return stored
+  if (stored.cipher) {
+    try {
+      return safeStorage.decryptString(Buffer.from(stored.cipher, 'base64'))
+    } catch {
+      return ''
+    }
+  }
+  return stored.plain || ''
+}
+
+function writePlacesKey(value) {
+  const settings = readSettings()
+  if (!value) {
+    delete settings.googlePlacesKey
+  } else {
+    settings.googlePlacesKey = safeStorage.isEncryptionAvailable()
+      ? { cipher: safeStorage.encryptString(value).toString('base64') }
+      : { plain: value }
+  }
+  mkdirSync(dirname(settingsPath()), { recursive: true })
+  writeFileSync(settingsPath(), JSON.stringify(settings, null, 2), { mode: 0o600 })
+}
+
+/** The key in use: the environment first (development), then the saved key. */
+const placesKey = () => String(process.env.GOOGLE_PLACES_API_KEY || readPlacesKey() || '').trim()
 
 function bundledApiBase() {
   const candidates = [join(process.resourcesPath || '', 'config.json'), join(ROOT, 'resources', 'config.json')]
@@ -95,7 +149,37 @@ ipcMain.handle('findthem:config', () => ({
   token: loadToken(),
   version: app.getVersion(),
   platform: process.platform,
+  googlePlacesKey: placesKey(),
 }))
+
+ipcMain.handle('findthem:set-places-key', (_event, value) => {
+  const key = String(value || '').trim()
+  writePlacesKey(key)
+  return { ok: true, configured: Boolean(placesKey()), hasEnvKey: Boolean(process.env.GOOGLE_PLACES_API_KEY) }
+})
+
+// Engine 2: Google Maps read in a headless browser (used when no API key is set).
+ipcMain.handle('findthem:scrape-maps', async (_event, payload = {}) => {
+  const { search } = await import('../server/providers/googleMaps.js')
+  const result = await search({
+    country: payload.country || null,
+    region: payload.region || null,
+    cities: payload.city ? [payload.city] : [],
+    categories: Array.isArray(payload.categories) ? payload.categories : [],
+    keyword: payload.term || '',
+    limit: Math.min(Math.max(Number(payload.limit) || 25, 1), 100),
+  })
+  return { records: result.records, note: result.note }
+})
+
+ipcMain.handle('findthem:place-details', async (_event, payload = {}) => {
+  if (payload.source === 'google_places') {
+    const { placeDetails } = await import('../server/providers/googlePlaces.js')
+    return placeDetails({ placeId: payload.sourceId, apiKey: placesKey() })
+  }
+  const { placeDetails } = await import('../server/providers/googleMaps.js')
+  return placeDetails({ url: payload.sourceUrl })
+})
 
 ipcMain.handle('findthem:set-token', (_event, token) => {
   if (typeof token !== 'string' || token.length < 16) return { ok: false }
