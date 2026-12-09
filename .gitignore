@@ -13,3 +13,5 @@ site-dist/
 
 # local upload token for R2 installer uploads
 .upload-token
+dist-web/
+web-dist/

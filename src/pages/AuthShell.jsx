@@ -38,7 +38,7 @@ export default function AuthShell({ title, subtitle, children, footer }) {
           {footer ? <div className="auth-foot">{footer}</div> : null}
           <p className="small muted auth-download">
             Prefer the desktop app?{' '}
-            <a href="https://findthem-op491b.freebuff.site/downloads/AGENT%20FOX-Setup-1.0.0.exe" download>
+            <a href="/downloads/AGENT%20FOX-Setup-1.0.0.exe" download>
               Download for Windows
             </a>
           </p>
