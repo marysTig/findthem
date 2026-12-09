@@ -32,7 +32,13 @@ const SOURCE_LABELS = {
 // ─── helpers ────────────────────────────────────────────────────────────────
 
 async function currentUser() {
-  const { data } = await supabase.auth.getSession()
+  let { data } = await supabase.auth.getSession()
+  if (!data?.session?.user) {
+    // The access token can lapse while the refresh token is still valid (long
+    // sleep, stale tab). Try one refresh before asking the user to sign in.
+    const refreshed = await supabase.auth.refreshSession()
+    if (refreshed.data?.session?.user) data = refreshed.data
+  }
   if (!data?.session?.user) throw new ApiError('Authentication required', 401)
   return data.session.user
 }
