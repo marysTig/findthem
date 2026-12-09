@@ -634,8 +634,10 @@ export async function api(path, { method = 'GET', body } = {}) {
   const rest = parts.slice(1)
   const payload = body || {}
 
-  // Routes that need the signed-in user.
-  const needsUser = !(rest[0] === 'meta' || rest[0] === 'geo')
+  // Routes that need the signed-in user. The password recovery routes are
+  // public: the user is signed out when they ask for the reset email.
+  const isPublicAuth = rest[0] === 'auth' && (rest[1] === 'forgot' || rest[1] === 'reset')
+  const needsUser = !(rest[0] === 'meta' || rest[0] === 'geo' || isPublicAuth)
   const user = needsUser ? await profile(await currentUser()) : null
 
   if (rest[0] === 'meta') {
@@ -686,7 +688,13 @@ export async function api(path, { method = 'GET', body } = {}) {
   if (rest[0] === 'auth' && rest[1] === 'forgot' && method === 'POST') {
     const email = str(payload.email, 254)
     if (email) {
-      await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.href.split('#')[0] })
+      // Send the recovery link to the reset screen, not back to this form.
+      // The packaged app runs from file://, where an origin redirect is invalid.
+      await supabase.auth.resetPasswordForEmail(email, {
+        ...(/^https?:$/.test(window.location.protocol)
+          ? { redirectTo: `${window.location.origin}/reset` }
+          : {}),
+      })
     }
     return {
       ok: true,
