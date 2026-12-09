@@ -1,0 +1,7 @@
+{
+  "entrypoint": "spa-worker.js",
+  "compatibilityDate": "2026-11-15",
+  "modules": [{ "name": "spa-worker.js", "type": "esm", "path": "./site-worker/spa-worker.js" }],
+  "assetsDirectory": "./dist",
+  "spa": true
+}
