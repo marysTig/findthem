@@ -18,12 +18,27 @@ import BillingPage from './pages/Billing.jsx'
 import ProfilePage from './pages/Profile.jsx'
 import PricingPage from './pages/Pricing.jsx'
 import AdminPage from './pages/Admin.jsx'
+import ComingSoonPage from './pages/ComingSoon.jsx'
 
 const NAV = [
   { to: '/app', icon: 'dashboard', label: 'Dashboard', end: true },
-  { to: '/app/search', icon: 'search', label: 'Search' },
-  { to: '/app/leads', icon: 'leads', label: 'Prospects' },
-  { to: '/app/exports', icon: 'export', label: 'Exports' },
+  { to: '/app/search', icon: 'search', label: 'Find leads' },
+  { to: '/app/leads', icon: 'leads', label: 'My leads' },
+  { to: '/app/exports', icon: 'export', label: 'Export my list' },
+  {
+    type: 'group', icon: 'spark', label: 'Affiliate marketing', dev: true,
+    children: [
+      { to: '/app/coming-soon?title=Formation+affiliate', label: 'Formation affiliate' },
+      { to: '/app/coming-soon?title=Commande+et+paiements', label: 'Commande et paiements' },
+    ],
+  },
+  {
+    type: 'group', icon: 'building', label: 'Marché du gros', dev: true,
+    children: [
+      { to: '/app/coming-soon?title=Marché+algérien', label: 'Marché algérien' },
+      { to: '/app/coming-soon?title=Autre+marché', label: 'Autre marché' },
+    ],
+  },
   { to: '/app/billing', icon: 'billing', label: 'Billing' },
   { to: '/app/profile', icon: 'profile', label: 'Profile' },
 ]
@@ -113,6 +128,7 @@ function CountrySelect() {
 function AppLayout() {
   const { session, logout, refresh } = useAuth()
   const [navOpen, setNavOpen] = useState(false)
+  const [openGroups, setOpenGroups] = useState({})
   const location = useLocation()
   const user = session?.user
   const plan = session?.plan
@@ -120,6 +136,8 @@ function AppLayout() {
 
   useEffect(() => { setNavOpen(false) }, [location.pathname])
   useEffect(() => { refresh().catch(() => {}) }, [location.pathname, refresh])
+
+  const toggleGroup = (label) => setOpenGroups((prev) => ({ ...prev, [label]: !prev[label] }))
 
   return (
     <div className="shell">
@@ -133,12 +151,46 @@ function AppLayout() {
 
         <nav className="nav">
           <span className="nav-label">Workspace</span>
-          {nav.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-              <Icon name={item.icon} size={18} />
-              <span>{item.label}</span>
-            </NavLink>
-          ))}
+          {nav.map((item) => {
+            if (item.type === 'group') {
+              const childActive = item.children.some((c) => location.pathname + location.search === c.to || location.pathname === c.to.split('?')[0])
+              const open = openGroups[item.label] ?? childActive
+              return (
+                <div key={item.label} className="nav-group">
+                  <button
+                    type="button"
+                    className={`nav-item nav-group-head ${childActive ? 'active' : ''}`}
+                    onClick={() => toggleGroup(item.label)}
+                    aria-expanded={open}
+                  >
+                    <Icon name={item.icon} size={18} />
+                    <span>{item.label}</span>
+                    {item.dev ? <span className="nav-dev-badge">En développement</span> : null}
+                    <Icon name="chevron" size={14} className={`nav-chevron ${open ? 'open' : ''}`} />
+                  </button>
+                  {open ? (
+                    <div className="nav-group-children">
+                      {item.children.map((child) => (
+                        <NavLink
+                          key={child.to}
+                          to={child.to}
+                          className={({ isActive }) => `nav-item nav-child ${isActive ? 'active' : ''}`}
+                        >
+                          <span>{child.label}</span>
+                        </NavLink>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              )
+            }
+            return (
+              <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                <Icon name={item.icon} size={18} />
+                <span>{item.label}</span>
+              </NavLink>
+            )
+          })}
         </nav>
 
         <div className="sidebar-card">
@@ -296,6 +348,7 @@ export default function App() {
             <Route path="billing" element={<BillingPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route path="admin" element={<AdminPage />} />
+            <Route path="coming-soon" element={<ComingSoonPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/app" replace />} />
         </Routes>

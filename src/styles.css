@@ -126,6 +126,21 @@ input, select, textarea { font-family: inherit; }
 .nav-item:hover { background: var(--navy-3); color: #fff; text-decoration: none; }
 .nav-item.active { background: rgba(37, 99, 235, 0.18); color: #fff; box-shadow: inset 2px 0 0 var(--blue); }
 
+.nav-group { display: flex; flex-direction: column; gap: 2px; }
+.nav-group-head { justify-content: flex-start; }
+.nav-chevron { margin-left: auto; transition: transform 0.15s ease; }
+.nav-chevron.open { transform: rotate(90deg); }
+.nav-dev-badge {
+  font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em;
+  padding: 2px 6px; border-radius: 6px;
+  background: rgba(212, 168, 67, 0.18); color: #d4a843;
+  margin-left: auto;
+}
+.nav-group-head .nav-chevron { margin-left: 6px; }
+.nav-group-children { display: flex; flex-direction: column; gap: 2px; padding-left: 26px; }
+.nav-child { font-size: 13px; padding: 7px 10px; color: #b9a880; }
+.nav-child.active { color: #fff; }
+
 .sidebar-card {
   margin-top: auto; margin-bottom: 14px;
   background: var(--navy-2); border: 1px solid rgba(148, 163, 184, 0.14);
