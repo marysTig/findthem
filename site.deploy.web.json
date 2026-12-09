@@ -2,6 +2,5 @@
   "entrypoint": "agent-fox-worker.js",
   "compatibilityDate": "2026-11-15",
   "modules": [{ "name": "agent-fox-worker.js", "type": "esm", "path": "./site-worker/agent-fox-worker.js" }],
-  "assetsDirectory": "./web-dist",
-  "spa": true
+  "assetsDirectory": "./web-dist"
 }

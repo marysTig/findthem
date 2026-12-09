@@ -134,12 +134,17 @@ async function handleUpload(request, env, url) {
   return json({ error: 'unknown upload action' }, 404)
 }
 
+// Top-level app routes. The web app keeps its own routes (/login, /signup…) at
+// the site root, so a direct visit or a refresh must return the app, not the
+// landing page.
+const APP_ROUTES = new Set(['/login', '/signup', '/forgot', '/reset', '/pricing'])
+
 async function serveAsset(request, env, url) {
   const response = await env.ASSETS.fetch(request)
   if (response.status !== 404) return response
 
   const pathname = url.pathname
-  const fallback = pathname === '/app' || pathname.startsWith('/app/')
+  const fallback = pathname === '/app' || pathname.startsWith('/app/') || APP_ROUTES.has(pathname)
     ? '/app/index.html'
     : '/index.html'
   return env.ASSETS.fetch(new Request(new URL(fallback, url), request))

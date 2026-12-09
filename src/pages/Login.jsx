@@ -16,11 +16,22 @@ export default function Login() {
     event.preventDefault()
     setError('')
     setBusy(true)
+    // Read the DOM values, not only React state: password managers can autofill
+    // the fields without firing the change event, which would send an empty
+    // password and get "Invalid login credentials" for a correct password.
+    const data = new FormData(event.currentTarget)
+    const email = String(data.get('email') ?? form.email).trim()
+    const password = String(data.get('password') ?? form.password)
     try {
-      await login(form)
+      await login({ email, password })
       navigate(location.state?.from || '/app', { replace: true })
     } catch (err) {
-      setError(err.message)
+      const message = String(err.message || '')
+      setError(
+        /invalid login credentials/i.test(message)
+          ? 'Email or password is incorrect. Use “Forgot password?” to reset it, or create an account if you have none.'
+          : message,
+      )
     } finally {
       setBusy(false)
     }
@@ -40,6 +51,7 @@ export default function Login() {
           <input
             className="input"
             type="email"
+            name="email"
             autoComplete="email"
             required
             value={form.email}
@@ -53,6 +65,7 @@ export default function Login() {
           <input
             className="input"
             type="password"
+            name="password"
             autoComplete="current-password"
             required
             value={form.password}

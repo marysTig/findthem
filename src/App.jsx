@@ -303,9 +303,12 @@ export default function App() {
 
   const signup = useCallback(async (payload) => {
     const { data, error } = await supabase.auth.signUp({
-      email: payload.email,
+      email: String(payload.email || '').trim(),
       password: payload.password,
       options: {
+        ...(/^https?:$/.test(window.location.protocol)
+          ? { emailRedirectTo: `${window.location.origin}/login` }
+          : {}),
         data: {
           full_name: payload.fullName,
           company: payload.company || null,

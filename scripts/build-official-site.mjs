@@ -5,7 +5,7 @@
 // Run the landing build first:  (cd ../findthem-hero && npm run build)
 
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, rmSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -28,4 +28,13 @@ execFileSync('npx', ['vite', 'build', '--base=/app/', '--outDir', 'dist-web'], {
 rmSync(OUT, { recursive: true, force: true })
 cpSync(LANDING, OUT, { recursive: true })
 cpSync(APP, join(OUT, 'app'), { recursive: true })
+
+// The app keeps its public routes at the site root (/login, /signup…). Static
+// hosting answers a directory with its index.html, so each route gets a copy of
+// the app shell. Without them a refresh or an email link shows the landing page.
+for (const route of ['login', 'signup', 'forgot', 'reset', 'pricing']) {
+  mkdirSync(join(OUT, route), { recursive: true })
+  copyFileSync(join(APP, 'index.html'), join(OUT, route, 'index.html'))
+}
+
 console.log(`Official site ready in ${OUT}`)
