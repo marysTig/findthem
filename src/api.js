@@ -690,11 +690,20 @@ export async function api(path, { method = 'GET', body } = {}) {
     if (email) {
       // Send the recovery link to the reset screen, not back to this form.
       // The packaged app runs from file://, where an origin redirect is invalid.
-      await supabase.auth.resetPasswordForEmail(email, {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
         ...(/^https?:$/.test(window.location.protocol)
           ? { redirectTo: `${window.location.origin}/reset` }
           : {}),
       })
+      if (error) {
+        // Supabase answers success for an unknown address, so any error here is
+        // a real delivery problem: rate limit, SMTP failure or blocked domain.
+        const message = String(error.message || '')
+        if (/rate limit|too many/i.test(message)) {
+          throw new ApiError('Too many reset emails. Wait one hour, then try again.', 429)
+        }
+        throw new ApiError(`The reset email could not be sent: ${message}`, 400)
+      }
     }
     return {
       ok: true,
