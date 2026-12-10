@@ -33,6 +33,7 @@ const NAV = [
   {
     type: 'group', icon: 'spark', label: 'Affiliate marketing', dev: true,
     children: [
+      { to: '/app/coming-soon?title=Produit', label: 'Produit' },
       { to: '/app/coming-soon?title=Formation+affiliate', label: 'Formation affiliate' },
       { to: '/app/coming-soon?title=Commande+et+paiements', label: 'Commande et paiements' },
     ],
