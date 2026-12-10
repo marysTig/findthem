@@ -202,12 +202,14 @@ function AppLayout() {
           })}
         </nav>
 
-        <div className="sidebar-card">
-          <span className="eyebrow light">Current plan</span>
-          <strong>{plan?.name || 'Trial'}</strong>
-          <p className="small">{user?.creditsRemaining ?? 0} lead credits left</p>
-          <Link className="btn btn-light btn-sm" to="/app/billing">Manage plan</Link>
-        </div>
+{!user?.isAdmin ? (
+          <div className="sidebar-card">
+            <span className="eyebrow light">Current plan</span>
+            <strong>{plan?.name || 'Trial'}</strong>
+            <p className="small">{user?.creditsRemaining ?? 0} lead credits left</p>
+            <Link className="btn btn-light btn-sm" to="/app/billing">Manage plan</Link>
+          </div>
+        ) : null}
 
         <div className="sidebar-foot">
           <div className="sidebar-user">

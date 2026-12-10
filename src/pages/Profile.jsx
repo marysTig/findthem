@@ -126,9 +126,11 @@ export default function Profile() {
 
         <div className="stack gap-20">
           <Card>
-            <CardHeader title="Account" subtitle="Plan and workspace identifiers." />
+            <CardHeader title="Account" subtitle={user?.isAdmin ? 'Workspace identifiers.' : 'Plan and workspace identifiers.'} />
             <dl className="detail-grid single">
-              <div><dt>Plan</dt><dd>{session?.plan?.name} · {session?.plan?.status}</dd></div>
+              {!user?.isAdmin ? (
+                <div><dt>Plan</dt><dd>{session?.plan?.name} · {session?.plan?.status}</dd></div>
+              ) : null}
               <div><dt>Lead credits</dt><dd>{user?.creditsRemaining ?? 0}</dd></div>
               <div><dt>Member since</dt><dd>{fmtDate(user?.createdAt)}</dd></div>
               <div><dt>Account ID</dt><dd className="mono">#{user?.id}</dd></div>
