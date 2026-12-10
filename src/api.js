@@ -75,6 +75,12 @@ async function profile(user) {
     if (data.plan_status === 'suspended') {
       throw new ApiError('This account is suspended. Contact support.', 403, 'account_suspended')
     }
+    // The API can keep an old schema in cache and omit the role column right
+    // after it is added. Ask the database directly so an admin still gets in.
+    if (data.role == null) {
+      const { data: admin } = await supabase.rpc('is_admin')
+      if (admin === true) data.role = 'admin'
+    }
     return data
   }
 
