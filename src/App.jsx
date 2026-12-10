@@ -49,7 +49,10 @@ const NAV = [
   { to: '/app/profile', icon: 'profile', label: 'Profile' },
 ]
 
-const ADMIN_NAV = { to: '/app/admin', icon: 'shield', label: 'Admin' }
+const ADMIN_NAV = [
+  { to: '/app/admin', icon: 'shield', label: 'Admin' },
+  { to: '/app/profile', icon: 'profile', label: 'Profile' },
+]
 const COUNTRY_KEY = 'agentfox.country'
 
 function Brand({ compact = false }) {
@@ -138,7 +141,7 @@ function AppLayout() {
   const location = useLocation()
   const user = session?.user
   const plan = session?.plan
-  const nav = user?.isAdmin ? [...NAV, ADMIN_NAV] : NAV
+  const nav = user?.isAdmin ? ADMIN_NAV : NAV
 
   useEffect(() => { setNavOpen(false) }, [location.pathname])
   useEffect(() => { refresh().catch(() => {}) }, [location.pathname, refresh])
@@ -156,7 +159,7 @@ function AppLayout() {
         </div>
 
         <nav className="nav">
-          <span className="nav-label">Workspace</span>
+          <span className="nav-label">{user?.isAdmin ? 'Admin' : 'Workspace'}</span>
           {nav.map((item) => {
             if (item.type === 'group') {
               const childActive = item.children.some((c) => location.pathname + location.search === c.to || location.pathname === c.to.split('?')[0])
@@ -257,6 +260,12 @@ function Protected() {
   return <AppLayout />
 }
 
+// Admins land on their own console, not on the lead workspace.
+function HomeEntry() {
+  const { session } = useAuth()
+  return session?.user?.isAdmin ? <Navigate to="/app/admin" replace /> : <DashboardPage />
+}
+
 function PublicOnly({ children }) {
   const { session, loading } = useAuth()
   if (loading) return <div className="boot"><Spinner label="Loading…" /></div>
@@ -349,7 +358,7 @@ export default function App() {
           <Route path="/reset" element={<PublicOnly><ResetPage /></PublicOnly>} />
           <Route path="/pricing" element={<PricingPage publicPage />} />
           <Route path="/app" element={<Protected />}>
-            <Route index element={<DashboardPage />} />
+            <Route index element={<HomeEntry />} />
             <Route path="search" element={<SearchPage />} />
             <Route path="searches/:searchId" element={<SearchPage />} />
             <Route path="leads" element={<LeadsPage />} />
