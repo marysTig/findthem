@@ -21,3 +21,7 @@ select u.id, u.email, 'admin'
 select id, email, role, plan, plan_status, credits_remaining
   from public.profiles
  where lower(email) = lower('marysking02@gmail.com');
+
+-- 5. Important : après l'ajout d'une colonne, l'API (PostgREST) peut garder
+--    l'ancien schéma en cache et ne pas renvoyer `role`. Ce signal la recharge.
+notify pgrst, 'reload schema';
