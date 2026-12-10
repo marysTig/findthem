@@ -31,7 +31,7 @@ const NAV = [
     ],
   },
   {
-    type: 'group', icon: 'spark', label: 'Affiliate marketing', dev: true,
+    type: 'group', icon: 'spark', label: 'Affiliate marketing', dev: true, open: true,
     children: [
       { to: '/app/coming-soon?title=Produit', label: 'Produit' },
       { to: '/app/coming-soon?title=Formation+affiliate', label: 'Formation affiliate' },
@@ -160,7 +160,7 @@ function AppLayout() {
           {nav.map((item) => {
             if (item.type === 'group') {
               const childActive = item.children.some((c) => location.pathname + location.search === c.to || location.pathname === c.to.split('?')[0])
-              const open = openGroups[item.label] ?? childActive
+              const open = openGroups[item.label] ?? (childActive || item.open)
               return (
                 <div key={item.label} className="nav-group">
                   <button
