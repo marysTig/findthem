@@ -17,14 +17,14 @@ export default function AuthShell({ title, subtitle, children, footer }) {
             score, and export the ones that matter.
           </p>
           <ul className="auth-points">
-            <li><Icon name="check" size={16} /> Google Places API, with a Google Maps fallback</li>
+            <li><Icon name="check" size={16} /> Live business data, with clear sample rows when live search is off</li>
             <li><Icon name="check" size={16} /> Quality scores built only on verifiable facts</li>
             <li><Icon name="check" size={16} /> CRM-style lists, notes and statuses</li>
             <li><Icon name="check" size={16} /> CSV and Excel exports</li>
           </ul>
         </div>
         <p className="auth-legal small">
-          Business data comes from Google. Demo records are always labelled.
+          Every record keeps its verification status. Sample rows are always labelled as samples.
         </p>
       </aside>
 

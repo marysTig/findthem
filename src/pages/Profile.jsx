@@ -31,7 +31,7 @@ export default function Profile() {
     try {
       const result = await saveGooglePlacesKey(places.draft)
       setPlaces({ saved: Boolean(result?.configured), draft: '' })
-      toast.push(result?.configured ? 'Google Places key saved on this computer' : 'Google Places key removed', 'success')
+      toast.push(result?.configured ? 'Search key saved on this computer' : 'Search key removed', 'success')
     } catch (err) {
       toast.push(err.message, 'error')
     } finally {
@@ -44,7 +44,7 @@ export default function Profile() {
     try {
       await saveGooglePlacesKey('')
       setPlaces({ saved: false, draft: '' })
-      toast.push('Google Places key removed', 'success')
+      toast.push('Search key removed', 'success')
     } catch (err) {
       toast.push(err.message, 'error')
     } finally {
@@ -175,11 +175,11 @@ export default function Profile() {
           </Card>
 
           <Card>
-            <CardHeader title="Search engine" subtitle="Your own Google Places API key." />
+            <CardHeader title="Search engine" subtitle="Your own search API key." />
             {isDesktop ? (
               <form className="stack gap-16" onSubmit={savePlacesKey}>
                 <label className="field">
-                  <span className="field-label">Google Places API key</span>
+                  <span className="field-label">Search API key</span>
                   <input
                     className="input"
                     type="password"
@@ -192,7 +192,7 @@ export default function Profile() {
                   <span className="small muted">
                     {places.saved
                       ? 'A key is saved on this computer. Paste a new one to replace it.'
-                      : 'Without a key, the app reads Google Maps in a browser instead.'}
+                      : 'Without a key, the app uses the shared live search.'}
                   </span>
                 </label>
                 <div className="row gap-8">
@@ -213,7 +213,7 @@ export default function Profile() {
                 </span>
               </form>
             ) : (
-              <p className="small muted">Open the desktop app to add a Google Places API key.</p>
+              <p className="small muted">Open the desktop app to add a search API key.</p>
             )}
           </Card>
 

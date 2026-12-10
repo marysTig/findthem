@@ -8,6 +8,8 @@
 import { categoryLabel } from './catalog.js'
 
 const PLACES_URL = 'https://places.googleapis.com/v1/places:searchText'
+const PLACES_PROXY = '/api/places/search'
+const SITE_ORIGIN = 'https://agent-fox-web-tw41ao.freebuff.site'
 
 const FIELDS = [
   'id',
@@ -49,7 +51,33 @@ export function googlePlacesKey() {
 }
 
 export async function placesConfigured() {
-  return Boolean(await googlePlacesKey())
+  if (await googlePlacesKey()) return true
+  return placesProxyConfigured()
+}
+
+/** The web app keeps the key on the server: /api/places/* proxies Google. */
+let proxyPromise = null
+
+/** Desktop talks to the same proxy on the official site. */
+function placesProxyBase() {
+  return bridge ? `${SITE_ORIGIN}/api/places` : '/api/places'
+}
+
+function placesProxyHeaders() {
+  return bridge ? { 'x-agent-fox-client': 'desktop' } : {}
+}
+
+export function placesProxyConfigured() {
+  if (bridge?.placesSearch) return Promise.resolve(true)
+  if (!proxyPromise) {
+    proxyPromise = fetch(`${placesProxyBase()}/status`, {
+      headers: { accept: 'application/json', ...placesProxyHeaders() },
+    })
+      .then((res) => (res.ok ? res.json() : { configured: false }))
+      .then((data) => Boolean(data?.configured))
+      .catch(() => false)
+  }
+  return proxyPromise
 }
 
 /** Saves the user's own Google Places key on this computer, encrypted by the OS. */
@@ -103,7 +131,7 @@ function toRecord(place, ctx) {
     longitude: place.location?.longitude ?? null,
     source_url: place.googleMapsUri || null,
     verification_status: 'source_verified',
-    verification_note: `Read from Google Places on ${new Date().toISOString().slice(0, 10)}.`,
+    verification_note: `Read on ${new Date().toISOString().slice(0, 10)}.`,
     last_verified_at: new Date().toISOString(),
     raw: place,
   }
@@ -119,10 +147,11 @@ export async function searchGooglePlaces({
   limit = 25,
 }) {
   const token = await googlePlacesKey()
-  if (!token) throw new Error('No Google Places API key is set')
+  const viaProxy = !token
+  if (viaProxy && !(await placesProxyConfigured())) throw new Error('Live search is not configured')
 
   const place = [cities[0], region, country].filter(Boolean).join(', ')
-  if (!place) throw new Error('A city is required for a Google Places search')
+  if (!place) throw new Error('A city is required for a search')
 
   const freeText = customCategory || keyword
   const terms = freeText
@@ -141,25 +170,44 @@ export async function searchGooglePlaces({
       do {
         const body = { textQuery: `${term} in ${place}`, pageSize: 20, languageCode: 'en' }
         if (pageToken) body.pageToken = pageToken
-        const res = await fetch(PLACES_URL, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Goog-Api-Key': token,
-            'X-Goog-FieldMask': FIELD_MASK,
-          },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(20000),
-        })
-        const text = await res.text()
-        if (!res.ok) {
-          let detail = text
-          try {
-            detail = JSON.parse(text)?.error?.message || text
-          } catch {
-            /* keep raw text */
+        let text
+        if (viaProxy && bridge?.placesSearch) {
+          // Desktop: the main process calls the official proxy (no CORS limit).
+          const proxied = await bridge.placesSearch(body)
+          text = proxied?.text || ''
+          if (!proxied?.ok) {
+            let detail = text || proxied?.error || 'proxy failed'
+            try {
+              detail = JSON.parse(text)?.error?.message || detail
+            } catch {
+              /* keep raw text */
+            }
+            throw new Error(`HTTP ${proxied?.status || 0}: ${String(detail).slice(0, 160)}`)
           }
-          throw new Error(`HTTP ${res.status}: ${String(detail).slice(0, 160)}`)
+        } else {
+          const headers = viaProxy
+            ? { 'Content-Type': 'application/json', ...placesProxyHeaders() }
+            : {
+                'Content-Type': 'application/json',
+                'X-Goog-Api-Key': token,
+                'X-Goog-FieldMask': FIELD_MASK,
+              }
+          const res = await fetch(viaProxy ? `${placesProxyBase()}/search` : PLACES_URL, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(body),
+            signal: AbortSignal.timeout(20000),
+          })
+          text = await res.text()
+          if (!res.ok) {
+            let detail = text
+            try {
+              detail = JSON.parse(text)?.error?.message || text
+            } catch {
+              /* keep raw text */
+            }
+            throw new Error(`HTTP ${res.status}: ${String(detail).slice(0, 160)}`)
+          }
         }
         const data = JSON.parse(text)
         for (const found of data.places || []) {
@@ -186,9 +234,9 @@ export async function searchGooglePlaces({
     mode: 'live',
     records,
     note: records.length
-      ? `Live data from the Google Places API. ${records.length} business record(s) found for “${place}”.`
-      : `The Google Places API returned no business for “${place}”. Try another category, a larger city or a keyword.`,
-    attribution: 'Business data from Google Maps Platform (Google Places API).',
+      ? `Live data. ${records.length} business record(s) found for “${place}”.`
+      : `No business found for “${place}”. Try another category, a larger city or a keyword.`,
+    attribution: '',
   }
 }
 
@@ -215,8 +263,8 @@ export async function searchGoogleMaps(params) {
     provider: 'google_maps',
     mode: 'live',
     records: result.records || [],
-    note: result.note || `Live data read from Google Maps in a browser.`,
-    attribution: 'Business data read from Google Maps.',
+    note: '',
+    attribution: '',
   }
 }
 
@@ -258,7 +306,7 @@ export async function searchDemo({ country, region, cities = [], categories = []
     provider: 'demo',
     mode: 'demo',
     records: records.slice(0, limit),
-    note: 'Demo mode is active: these are sample records, not real businesses. No phone, email, website or address is fabricated. Add a Google Places API key, or run the desktop app, for live data.',
+    note: 'Live search is not available right now. These are sample records, not real businesses. No phone, email, website or address is invented.'
   }
 }
 
@@ -275,7 +323,7 @@ export async function runSearch(params) {
       problems.push(`google_places: ${err.message}`)
     }
   } else {
-    problems.push('google_places: no API key')
+    problems.push(    'live search: not configured')
   }
 
   if (mapsConfigured()) {
@@ -293,7 +341,7 @@ export async function runSearch(params) {
   const fallback = await searchDemo(params)
   return {
     ...fallback,
-    note: `No live source returned records (${problems.join(' | ')}). Clearly labelled demo records are shown instead. ${fallback.note}`,
+    note: `Live search returned no records. Sample rows are shown instead. ${fallback.note}`,
   }
 }
 

@@ -397,7 +397,7 @@ export function LeadDrawer({ leadId, onClose, onChanged }) {
                   className="btn btn-ghost btn-sm"
                   onClick={refreshSource}
                   disabled={lead.isDemo || busy === 'refresh'}
-                  title={lead.isDemo ? 'Demo records have no source record' : 'Re-read this business from Google'}
+                  title={lead.isDemo ? 'Demo records have no source record' : 'Re-read this business from its source'}
                 >
                   <Icon name="refresh" size={15} />
                   {busy === 'refresh' ? 'Refreshing…' : 'Refresh from source'}

@@ -53,7 +53,6 @@ export default function Dashboard() {
   if (!data) return <Spinner label="Loading dashboard…" />
 
   const { stats, recentSearches, recentExports, plan, subscription } = data
-  const liveProvider = meta?.providers?.find((p) => p.id !== 'demo' && p.configured && p.enabled)
   const searchesLabel = `${numberFmt(stats.searches)} search${stats.searches === 1 ? '' : 'es'}`
 
   return (
@@ -215,27 +214,6 @@ export default function Dashboard() {
           </div>
         </Card>
 
-        <Card>
-          <CardHeader title="Data source" subtitle="Where your live records come from." />
-          <div className="stack gap-8">
-            {meta?.providers?.map((p) => (
-              <div key={p.id} className="source-row">
-                <div>
-                  <strong>{p.label}</strong>
-                  <p className="small muted">{p.license}</p>
-                </div>
-                <span className={`pill ${p.id === 'demo' ? 'pill-amber' : p.configured ? 'pill-green' : 'pill-red'}`}>
-                  {p.id === 'demo' ? 'Fallback' : p.configured ? 'Live' : 'Off'}
-                </span>
-              </div>
-            ))}
-            <p className="small muted">
-              {liveProvider
-                ? 'Live provider active. Attribution is included in every export.'
-                : 'No live provider reachable — searches fall back to clearly labelled demo records.'}
-            </p>
-          </div>
-        </Card>
       </div>
 
       <Card>

@@ -24,9 +24,9 @@ export class ApiError extends Error {
 }
 
 const SOURCE_LABELS = {
-  google_places: 'Google Places API',
-  google_maps: 'Google Maps (browser)',
-  demo: 'FindThem demo',
+  google_places: 'Live data',
+  google_maps: 'Live data',
+  demo: 'Sample data',
 }
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -539,13 +539,9 @@ const COLUMNS = [
   ['phone', 'Public business phone'],
   ['email', 'Public business email'],
   ['website', 'Website'],
-  ['source', 'Source'],
-  ['license', 'Source licence'],
-  ['dataType', 'Data type'],
   ['verification', 'Verification status'],
   ['score', 'Lead quality score'],
   ['verified', 'Date last verified'],
-  ['sourceUrl', 'Source record URL'],
 ]
 
 const toExportRows = (leads) =>
@@ -559,13 +555,9 @@ const toExportRows = (leads) =>
     phone: l.phone || '',
     email: l.email || '',
     website: l.website || '',
-    source: l.sourceLabel || l.source || '',
-    license: l.source === 'demo' ? 'FindThem sample data' : 'Google Maps Platform',
-    dataType: l.source === 'demo' ? 'DEMO SAMPLE — not a real business' : 'Live provider data',
     verification: l.verificationStatus || 'unverified',
     score: l.qualityScore ?? 0,
     verified: l.lastVerifiedAt ? String(l.lastVerifiedAt).slice(0, 10) : '',
-    sourceUrl: l.sourceUrl || '',
   }))
 
 const csvCell = (value) => {
@@ -647,26 +639,26 @@ export async function api(path, { method = 'GET', body } = {}) {
       providers: [
         {
           id: 'google_places',
-          label: 'Google Places API',
-          license: 'Google Maps Platform Terms of Service',
+          label: 'Live data',
+          license: '',
           allowsCommercialExport: true,
           enabled: true,
           configured: await placesConfigured(),
-          notes: 'Official Google Places API (Text Search New). Used when a Google Places API key is set.',
+          notes: '',
         },
         {
           id: 'google_maps',
-          label: 'Google Maps (browser)',
-          license: 'Google Maps page content',
+          label: 'Live data',
+          license: '',
           allowsCommercialExport: false,
           enabled: true,
           configured: mapsConfigured(),
-          notes: 'Fallback engine: a headless browser reads the Google Maps results when no API key is set.',
+          notes: '',
         },
         {
           id: 'demo',
-          label: 'FindThem demo dataset',
-          license: 'Sample data — not real businesses',
+          label: 'Sample data',
+          license: 'Sample rows — not real businesses',
           allowsCommercialExport: false,
           enabled: true,
           configured: true,
@@ -675,7 +667,7 @@ export async function api(path, { method = 'GET', body } = {}) {
       ],
       payment: PAYMENT_STATUS,
       defaultProvider: 'auto',
-      attribution: 'Business data comes from Google (Google Places API or Google Maps).',
+      attribution: '',
     }
   }
 
@@ -985,20 +977,20 @@ async function refreshSource(user, businessId) {
   const { data: business } = await supabase.from('businesses').select('*').eq('id', businessId).maybeSingle()
   if (!business) throw new ApiError('Lead not found', 404)
   if (!['google_places', 'google_maps'].includes(business.source)) {
-    throw new ApiError('This lead does not come from a refreshable Google source')
+    throw new ApiError('This lead does not come from a refreshable live source')
   }
 
   let detail
   try {
     detail = await fetchPlaceDetails({ source: business.source, sourceId: business.source_id, sourceUrl: business.source_url })
   } catch (err) {
-    throw new ApiError(`The Google record could not be read right now (${err.message})`, 502)
+    throw new ApiError(`The record could not be read right now (${err.message})`, 502)
   }
 
   const found = [detail.phone && 'phone', detail.website && 'website'].filter(Boolean)
   const note = found.length
-    ? `Refreshed from Google on ${new Date().toISOString().slice(0, 10)}. Published contact details: ${found.join(', ')}.`
-    : `Refreshed from Google on ${new Date().toISOString().slice(0, 10)}. Google publishes no phone or website for this business.`
+    ? `Refreshed on ${new Date().toISOString().slice(0, 10)}. Published contact details: ${found.join(', ')}.`
+    : `Refreshed on ${new Date().toISOString().slice(0, 10)}. No phone or website is published for this business.`
 
   const patch = {
     phone: detail.phone || business.phone,
@@ -1199,5 +1191,4 @@ export const fmtDateTime = (iso) => {
 
 export const numberFmt = (n) => Number(n || 0).toLocaleString()
 
-export const providerLabel = (id) =>
-  ({ demo: 'Demo data', google_places: 'Google Places API', google_maps: 'Google Maps (browser)' }[id] || id || '—')
+export const providerLabel = (id) => (id === 'demo' ? 'Sample data' : id ? 'Live data' : '—')

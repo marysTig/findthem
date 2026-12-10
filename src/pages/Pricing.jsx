@@ -102,9 +102,8 @@ export default function Pricing({ publicPage = false }) {
         </p>
         <h2>Where the data comes from</h2>
         <p className="muted">
-          AGENT FOX uses the official Google Places API when a Google Places API key is set. Without a key, the
-          desktop app reads the same results from Google Maps in a headless browser. Phone and website are stored
-          only when Google publishes them.
+          AGENT FOX returns real business records. Phone, email and website appear only when the business
+          publishes them. Sample rows are always labelled as samples.
         </p>
       </section>
     </div>

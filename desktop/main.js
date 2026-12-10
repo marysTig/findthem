@@ -181,6 +181,29 @@ ipcMain.handle('findthem:place-details', async (_event, payload = {}) => {
   return placeDetails({ url: payload.sourceUrl })
 })
 
+// No key on this computer: the official site runs the Google Places call for us.
+const PLACES_PROXY_URL = 'https://agent-fox-web-tw41ao.freebuff.site/api/places/search'
+ipcMain.handle('findthem:places-search', async (_event, payload = {}) => {
+  const body = {
+    textQuery: String(payload.textQuery || '').slice(0, 300),
+    pageSize: Math.min(Math.max(Number(payload.pageSize) || 20, 1), 20),
+    languageCode: 'en',
+  }
+  if (!body.textQuery) return { ok: false, status: 400, text: '', error: 'textQuery is required' }
+  if (payload.pageToken) body.pageToken = String(payload.pageToken).slice(0, 1000)
+  try {
+    const res = await fetch(PLACES_PROXY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-agent-fox-client': 'desktop' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20000),
+    })
+    return { ok: res.ok, status: res.status, text: await res.text() }
+  } catch (err) {
+    return { ok: false, status: 0, text: '', error: err.message }
+  }
+})
+
 ipcMain.handle('findthem:set-token', (_event, token) => {
   if (typeof token !== 'string' || token.length < 16) return { ok: false }
   saveToken(token)

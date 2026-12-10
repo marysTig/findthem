@@ -58,9 +58,8 @@ export default function Exports() {
         <div className="alert alert-info slim mt-12">
           <Icon name="shield" size={16} />
           <span>
-            Records are exported only from providers that permit commercial export. Every row keeps its source and
-            licence column; demo records are written with an explicit “DEMO SAMPLE — not a real business” data-type
-            column.
+            Records are exported only when the business data is live. Sample rows are never exported as business
+            data.
           </span>
         </div>
       </Card>

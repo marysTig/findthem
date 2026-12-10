@@ -139,6 +139,92 @@ async function handleUpload(request, env, url) {
 // landing page.
 const APP_ROUTES = new Set(['/login', '/signup', '/forgot', '/reset', '/pricing'])
 
+// Google Places proxy: the API key stays on the server as the secret
+// GOOGLE_PLACES_API_KEY, so it never reaches the browser.
+const PLACES_SEARCH_URL = 'https://places.googleapis.com/v1/places:searchText'
+const PLACES_FIELDS = [
+  'id',
+  'displayName',
+  'formattedAddress',
+  'addressComponents',
+  'location',
+  'nationalPhoneNumber',
+  'internationalPhoneNumber',
+  'websiteUri',
+  'googleMapsUri',
+  'rating',
+  'userRatingCount',
+  'businessStatus',
+  'primaryTypeDisplayName',
+].map((f) => `places.${f}`).join(',')
+
+function sameOrigin(request, url) {
+  const origin = request.headers.get('origin')
+  if (origin) {
+    try {
+      return new URL(origin).host === url.host
+    } catch {
+      return false
+    }
+  }
+  const referer = request.headers.get('referer')
+  if (referer) {
+    try {
+      return new URL(referer).host === url.host
+    } catch {
+      return false
+    }
+  }
+  return false
+}
+
+async function handlePlaces(request, env, url) {
+  if (url.pathname === '/api/places/status') {
+    return json({ configured: Boolean(env.GOOGLE_PLACES_API_KEY) })
+  }
+  if (request.method !== 'POST') {
+    return json({ error: 'method not allowed' }, 405)
+  }
+  if (!sameOrigin(request, url) && request.headers.get('x-agent-fox-client') !== 'desktop') {
+    return json({ error: 'forbidden' }, 403)
+  }
+  if (!env.GOOGLE_PLACES_API_KEY) return json({ error: 'places_not_configured' }, 503)
+
+  const raw = await request.text()
+  if (raw.length > 4000) return json({ error: 'request too large' }, 413)
+
+  let input
+  try {
+    input = JSON.parse(raw || '{}')
+  } catch {
+    return json({ error: 'invalid JSON body' }, 400)
+  }
+
+  const body = {
+    textQuery: String(input.textQuery || '').slice(0, 300),
+    pageSize: Math.min(Math.max(Number(input.pageSize) || 20, 1), 20),
+    languageCode: 'en',
+  }
+  if (!body.textQuery) return json({ error: 'textQuery is required' }, 400)
+  if (input.pageToken) body.pageToken = String(input.pageToken).slice(0, 1000)
+
+  const upstream = await fetch(PLACES_SEARCH_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': env.GOOGLE_PLACES_API_KEY,
+      'X-Goog-FieldMask': PLACES_FIELDS,
+    },
+    body: JSON.stringify(body),
+  })
+
+  const text = await upstream.text()
+  return new Response(text, {
+    status: upstream.status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+  })
+}
+
 async function serveAsset(request, env, url) {
   const response = await env.ASSETS.fetch(request)
   if (response.status !== 404) return response
@@ -171,6 +257,10 @@ export default {
 
     if (url.pathname.startsWith('/__upload/')) {
       return handleUpload(request, env, url)
+    }
+
+    if (url.pathname === '/api/places/search' || url.pathname === '/api/places/status') {
+      return handlePlaces(request, env, url)
     }
 
     return serveAsset(request, env, url)

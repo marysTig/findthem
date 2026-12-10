@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { api, downloadExport, fmtDate, numberFmt, providerLabel } from '../api.js'
+import { api, downloadExport, fmtDate, numberFmt } from '../api.js'
 import { useAuth } from '../auth.js'
 import {
   Card, CardHeader, EmptyState, Icon, LeadDrawer, Pagination, ScorePill, Spinner, VerificationPill, useToast,
@@ -387,8 +387,9 @@ export default function SearchPage() {
 
           <div className="row between wrap gap-12">
             <p className="small muted">
-              Live data: {meta.providers.find((p) => p.id !== 'demo' && p.configured)?.label || 'unavailable — demo mode'} ·{' '}
-              {meta.providers.find((p) => p.id !== 'demo' && p.configured)?.license}
+              {meta.providers.find((p) => p.id !== 'demo' && p.configured)
+                ? 'Live business data.'
+                : 'Live search is not available right now — results are samples.'}
             </p>
             <button className="btn btn-primary" disabled={running}>
               <Icon name="search" size={16} /> {running ? 'Searching…' : 'Search businesses'}
@@ -418,8 +419,8 @@ export default function SearchPage() {
             title={searchInfo.label || 'Search results'}
             subtitle={
               <>
-                {numberFmt(paging.total)} result(s) · source: {providerLabel(searchInfo.provider)}
-                {searchInfo.mode === 'demo' ? ' · recorded demo records only' : ' · live records'}
+                {numberFmt(paging.total)} result(s)
+                {searchInfo.mode === 'demo' ? ' · sample records' : ' · live records'}
               </>
             }
             actions={
