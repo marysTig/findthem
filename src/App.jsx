@@ -22,9 +22,14 @@ import ComingSoonPage from './pages/ComingSoon.jsx'
 
 const NAV = [
   { to: '/app', icon: 'dashboard', label: 'Dashboard', end: true },
-  { to: '/app/search', icon: 'search', label: 'Find leads' },
-  { to: '/app/leads', icon: 'leads', label: 'My leads' },
-  { to: '/app/exports', icon: 'export', label: 'Export my list' },
+  {
+    type: 'group', icon: 'search', label: 'Find my leads',
+    children: [
+      { to: '/app/search', label: 'Find leads' },
+      { to: '/app/leads', label: 'My leads' },
+      { to: '/app/exports', label: 'Export my list' },
+    ],
+  },
   {
     type: 'group', icon: 'spark', label: 'Affiliate marketing', dev: true,
     children: [
