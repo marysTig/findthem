@@ -104,7 +104,7 @@ export default function Billing() {
             {bankTransferReady ? (
               <>
                 <dl className="detail-grid single">
-                  <div><dt>Account name</dt><dd>{bankTransfer.accountName}</dd></div>
+                  {bankTransfer.accountName ? <div><dt>Account name</dt><dd>{bankTransfer.accountName}</dd></div> : null}
                   {bankTransfer.bankName ? <div><dt>Bank</dt><dd>{bankTransfer.bankName}</dd></div> : null}
                   <div>
                     <dt>RIB</dt>
@@ -131,7 +131,7 @@ export default function Billing() {
                     <div>
                       <dt>WhatsApp (proof)</dt>
                       <dd className="mono">
-                        {bankTransfer.whatsapp}{' '}
+                        <a href={whatsappProofLink('')} target="_blank" rel="noopener noreferrer">{bankTransfer.whatsapp}</a>{' '}
                         <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy(bankTransfer.whatsapp, 'WhatsApp number')}>
                           Copy
                         </button>
@@ -171,7 +171,15 @@ export default function Billing() {
                   <p className="small">Send a message to {bankTransfer.contactEmail} to get the bank details.</p>
                   {whatsappReady ? (
                     <p className="small">
-                      Or on WhatsApp: <span className="mono">{bankTransfer.whatsapp}</span>
+                      Or on WhatsApp:{' '}
+                      <a
+                        className="mono"
+                        href={whatsappProofLink('')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {bankTransfer.whatsapp}
+                      </a>
                     </p>
                   ) : null}
                 </div>

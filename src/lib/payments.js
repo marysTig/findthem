@@ -49,7 +49,7 @@ export function whatsappProofLink(reference) {
 }
 
 /** True when the RIB is filled in, so the details can be shown. */
-export const bankTransferReady = Boolean(bankTransfer.accountName && bankTransfer.rib)
+export const bankTransferReady = Boolean(bankTransfer.rib)
 
 export const paddle = {
   clientToken: env.VITE_PADDLE_CLIENT_TOKEN || '',
