@@ -125,7 +125,7 @@ export default function Billing() {
           </table>
         </div>
         <p className="small muted mt-12">
-          <Icon name="shield" size={14} /> Credits never expire during a trial, and demo searches are always free.
+          <Icon name="shield" size={14} /> Credits never expire during a trial. Each live lead costs 5 credits.
         </p>
       </Card>
     </div>

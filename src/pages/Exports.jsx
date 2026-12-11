@@ -58,7 +58,7 @@ export default function Exports() {
         <div className="alert alert-info slim mt-12">
           <Icon name="shield" size={16} />
           <span>
-            Records are exported only when the business data is live. Sample rows are never exported as business
+            Records are exported only when the business data is live. No record is invented and every file names its source.
             data.
           </span>
         </div>

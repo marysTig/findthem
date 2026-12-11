@@ -49,3 +49,17 @@ export async function forgetToken() {
 export function quitDesktop() {
   bridge?.quit?.()
 }
+
+/** Asks the shell for the published version and compares it with this build. */
+export function checkUpdate() {
+  return bridge?.updateCheck ? bridge.updateCheck() : Promise.resolve(null)
+}
+
+/** Downloads and starts the new installer, then the app quits. */
+export function installUpdate(url) {
+  return bridge?.updateInstall ? bridge.updateInstall(url) : Promise.resolve({ ok: false, error: 'Needs the desktop app' })
+}
+
+export function onUpdateProgress(callback) {
+  return bridge?.onUpdateProgress ? bridge.onUpdateProgress(callback) : () => {}
+}

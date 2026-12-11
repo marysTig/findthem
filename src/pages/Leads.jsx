@@ -165,7 +165,7 @@ export default function Leads() {
         listId: listId || undefined,
         savedIds: selection.size ? [...selection] : undefined,
       })
-      toast.push(`Exported ${res.count} lead(s)${res.skipped ? ` — ${res.skipped} demo record(s) skipped` : ''}`, 'success')
+      toast.push(`Exported ${res.count} lead(s)${res.skipped ? ` — ${res.skipped} record(s) skipped` : ''}`, 'success')
     } catch (err) {
       toast.push(err.message, 'error')
     } finally {
@@ -319,9 +319,6 @@ export default function Leads() {
                         <button className="link-btn" onClick={() => setDetailId(row.lead.id)}>
                           <strong>{row.lead.name}</strong>
                         </button>
-                        <div className="row gap-4 mt-2">
-                          {row.lead.isDemo ? <span className="pill pill-amber">Demo</span> : null}
-                        </div>
                       </td>
                       <td className="muted">{row.lead.categoryLabel}</td>
                       <td className="muted">{[row.lead.city, row.lead.country].filter(Boolean).join(', ') || '—'}</td>

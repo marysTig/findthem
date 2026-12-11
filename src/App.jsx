@@ -3,7 +3,7 @@ import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigat
 import { api } from './api.js'
 import { Icon, Spinner, ToastProvider } from './components.jsx'
 import logo from './logo.png'
-import { appVersion } from './desktop.js'
+import { appVersion, isDesktop, checkUpdate, installUpdate, onUpdateProgress } from './desktop.js'
 import { AuthContext, useAuth } from './auth.js'
 import { supabase } from './supabase.js'
 import LoginPage from './pages/Login.jsx'
@@ -138,10 +138,30 @@ function AppLayout() {
   const { session, logout, refresh } = useAuth()
   const [navOpen, setNavOpen] = useState(false)
   const [openGroups, setOpenGroups] = useState({})
+  const [update, setUpdate] = useState(null)
+  const [updating, setUpdating] = useState(null)
   const location = useLocation()
   const user = session?.user
   const plan = session?.plan
   const nav = user?.isAdmin ? ADMIN_NAV : NAV
+
+  useEffect(() => {
+    if (!isDesktop) return undefined
+    let alive = true
+    checkUpdate()
+      .then((info) => { if (alive && info?.available) setUpdate(info) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  const startUpdate = async () => {
+    if (!update?.url || updating !== null) return
+    setUpdating(0)
+    const off = onUpdateProgress((percent) => setUpdating(percent))
+    const result = await installUpdate(update.url)
+    off()
+    if (!result?.ok) setUpdating(null)
+  }
 
   useEffect(() => { setNavOpen(false) }, [location.pathname])
   useEffect(() => { refresh().catch(() => {}) }, [location.pathname, refresh])
@@ -208,6 +228,17 @@ function AppLayout() {
             <strong>{plan?.name || 'Trial'}</strong>
             <p className="small">{user?.creditsRemaining ?? 0} lead credits left</p>
             <Link className="btn btn-light btn-sm" to="/app/billing">Manage plan</Link>
+          </div>
+        ) : null}
+
+        {update?.available ? (
+          <div className="sidebar-card">
+            <span className="eyebrow light">Update available</span>
+            <strong>v{update.latest}</strong>
+            <p className="small">You have v{update.current}.</p>
+            <button className="btn btn-light btn-sm" onClick={startUpdate} disabled={updating !== null}>
+              {updating === null ? `Update to v${update.latest}` : `Updating… ${updating}%`}
+            </button>
           </div>
         ) : null}
 
@@ -357,7 +388,9 @@ export default function App() {
           <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
           <Route path="/signup" element={<PublicOnly><SignupPage /></PublicOnly>} />
           <Route path="/forgot" element={<PublicOnly><ForgotPage /></PublicOnly>} />
-          <Route path="/reset" element={<PublicOnly><ResetPage /></PublicOnly>} />
+          {/* No PublicOnly here: the recovery link opens a short session, and
+              redirecting on a session would skip the password form. */}
+          <Route path="/reset" element={<ResetPage />} />
           <Route path="/pricing" element={<PricingPage publicPage />} />
           <Route path="/app" element={<Protected />}>
             <Route index element={<HomeEntry />} />

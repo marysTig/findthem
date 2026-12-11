@@ -5,9 +5,12 @@
 // Downloads: the Windows installer lives in the site's R2 bucket (FILES) and is
 // streamed with HTTP Range support so downloads stay resumable.
 
-const INSTALLER_KEY = 'downloads/AGENT FOX-Setup-1.0.0.exe'
 const INSTALLER_NAME = 'AGENT FOX-Setup-1.0.0.exe'
+const INSTALLER_KEY = `downloads/${INSTALLER_NAME}`
 const INSTALLER_TYPE = 'application/vnd.microsoft.portable-executable'
+
+// The installer name carries the app version, so each release gets its own key.
+const isInstallerKey = (key) => /^downloads\/[A-Za-z0-9._ -]+\.exe$/.test(String(key || ''))
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -35,14 +38,14 @@ function parseRange(header, size) {
   return { start, end: Math.min(end, size - 1) }
 }
 
-async function serveInstaller(request, env) {
+async function serveInstaller(request, env, key = INSTALLER_KEY, name = INSTALLER_NAME) {
   if (!env.FILES) {
     return new Response('Installer storage is not configured', {
       status: 503,
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
     })
   }
-  const head = await env.FILES.head(INSTALLER_KEY)
+  const head = await env.FILES.head(key)
   if (!head) {
     return new Response('Installer not uploaded yet', {
       status: 404,
@@ -53,7 +56,7 @@ async function serveInstaller(request, env) {
   const size = head.size
   const headers = {
     'Content-Type': INSTALLER_TYPE,
-    'Content-Disposition': `attachment; filename="${INSTALLER_NAME}"`,
+    'Content-Disposition': `attachment; filename="${name}"`,
     'Accept-Ranges': 'bytes',
     'Cache-Control': 'public, max-age=300',
     ETag: head.httpEtag,
@@ -99,11 +102,15 @@ async function handleUpload(request, env, url) {
 
   const action = url.pathname.slice('/__upload/'.length)
 
+  const key = url.searchParams.get('key') || INSTALLER_KEY
+  if (!isInstallerKey(key)) return json({ error: 'invalid installer key' }, 400)
+  const name = key.split('/').pop()
+
   if (action === 'begin' && request.method === 'POST') {
-    const upload = await env.FILES.createMultipartUpload(INSTALLER_KEY, {
+    const upload = await env.FILES.createMultipartUpload(key, {
       httpMetadata: {
         contentType: INSTALLER_TYPE,
-        contentDisposition: `attachment; filename="${INSTALLER_NAME}"`,
+        contentDisposition: `attachment; filename="${name}"`,
       },
     })
     return json({ key: upload.key, uploadId: upload.uploadId })
@@ -115,7 +122,7 @@ async function handleUpload(request, env, url) {
     if (!uploadId || !Number.isInteger(partNumber) || partNumber < 1) {
       return json({ error: 'uploadId and partNumber are required' }, 400)
     }
-    const upload = env.FILES.resumeMultipartUpload(INSTALLER_KEY, uploadId)
+    const upload = env.FILES.resumeMultipartUpload(key, uploadId)
     const part = await upload.uploadPart(partNumber, request.body)
     return json({ partNumber: part.partNumber, etag: part.etag })
   }
@@ -126,7 +133,7 @@ async function handleUpload(request, env, url) {
     const body = await request.json().catch(() => null)
     const parts = body && Array.isArray(body.parts) ? body.parts : null
     if (!parts || parts.length === 0) return json({ error: 'parts are required' }, 400)
-    const upload = env.FILES.resumeMultipartUpload(INSTALLER_KEY, uploadId)
+    const upload = env.FILES.resumeMultipartUpload(key, uploadId)
     const object = await upload.complete(parts)
     return json({ key: object.key, size: object.size, etag: object.httpEtag })
   }
@@ -248,11 +255,13 @@ export default {
       pathname = url.pathname
     }
 
-    if (pathname === `/downloads/${INSTALLER_NAME}`) {
+    if (pathname.startsWith('/downloads/') && /\.exe$/i.test(pathname)) {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } })
       }
-      return serveInstaller(request, env)
+      const key = pathname.slice(1)
+      if (!isInstallerKey(key)) return new Response('Not found', { status: 404 })
+      return serveInstaller(request, env, key, key.split('/').pop())
     }
 
     if (url.pathname.startsWith('/__upload/')) {

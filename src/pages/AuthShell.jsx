@@ -1,8 +1,23 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../components.jsx'
 import logo from '../logo.png'
 
+const DEFAULT_INSTALLER = '/downloads/AGENT FOX-Setup-1.0.0.exe'
+
 export default function AuthShell({ title, subtitle, children, footer }) {
+  // The published version file names the current installer, so this link never
+  // points to an old file after a release.
+  const [installer, setInstaller] = useState(DEFAULT_INSTALLER)
+  useEffect(() => {
+    let alive = true
+    fetch('/downloads/version.json', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (alive && data?.url) setInstaller(data.url) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+
   return (
     <div className="auth">
       <aside className="auth-aside">
@@ -17,14 +32,14 @@ export default function AuthShell({ title, subtitle, children, footer }) {
             score, and export the ones that matter.
           </p>
           <ul className="auth-points">
-            <li><Icon name="check" size={16} /> Live business data, with clear sample rows when live search is off</li>
+            <li><Icon name="check" size={16} /> Live business data only, no invented records</li>
             <li><Icon name="check" size={16} /> Quality scores built only on verifiable facts</li>
             <li><Icon name="check" size={16} /> CRM-style lists, notes and statuses</li>
             <li><Icon name="check" size={16} /> CSV and Excel exports</li>
           </ul>
         </div>
         <p className="auth-legal small">
-          Every record keeps its verification status. Sample rows are always labelled as samples.
+          Every record keeps its verification status. No record is invented.
         </p>
       </aside>
 
@@ -38,7 +53,7 @@ export default function AuthShell({ title, subtitle, children, footer }) {
           {footer ? <div className="auth-foot">{footer}</div> : null}
           <p className="small muted auth-download">
             Prefer the desktop app?{' '}
-            <a href="/downloads/AGENT%20FOX-Setup-1.0.0.exe" download>
+            <a href={installer} download>
               Download for Windows
             </a>
           </p>

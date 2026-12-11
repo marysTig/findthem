@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Menu, ipcMain, safeStorage, shell } from 'electron'
+import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -222,6 +223,68 @@ ipcMain.handle('findthem:set-api-base', (_event, url) => {
 })
 
 ipcMain.handle('findthem:quit', () => app.quit())
+
+// ─── updates ────────────────────────────────────────────────────────────────
+
+const OFFICIAL_ORIGIN = 'https://agent-fox-web-tw41ao.freebuff.site'
+const VERSION_URL = `${OFFICIAL_ORIGIN}/downloads/version.json`
+
+function compareVersions(a, b) {
+  const left = String(a || '').split('.').map((n) => Number(n) || 0)
+  const right = String(b || '').split('.').map((n) => Number(n) || 0)
+  for (let i = 0; i < Math.max(left.length, right.length); i += 1) {
+    if ((left[i] || 0) > (right[i] || 0)) return 1
+    if ((left[i] || 0) < (right[i] || 0)) return -1
+  }
+  return 0
+}
+
+// Reads the published version file. The version number is the single source of
+// truth: it changes with every release, so the app never hard-codes one.
+ipcMain.handle('findthem:update-check', async () => {
+  const current = app.getVersion()
+  try {
+    const res = await fetch(`${VERSION_URL}?t=${Date.now()}`, { signal: AbortSignal.timeout(10000) })
+    if (!res.ok) throw new Error(`version file ${res.status}`)
+    const manifest = await res.json()
+    const latest = String(manifest.version || '')
+    const path = String(manifest.url || manifest.file || '')
+    if (!latest || !path) throw new Error('version file is incomplete')
+    const url = path.startsWith('http') ? path : `${OFFICIAL_ORIGIN}${path.startsWith('/') ? '' : '/'}${path}`
+    return { current, latest, available: compareVersions(latest, current) > 0, url }
+  } catch (err) {
+    return { current, latest: current, available: false, error: String(err?.message || err) }
+  }
+})
+
+// Downloads the new installer, starts it, then quits so the installer can
+// replace the running files.
+ipcMain.handle('findthem:update-install', async (event, url) => {
+  const link = String(url || '')
+  if (!/^https:\/\/agent-fox-web-tw41ao\.freebuff\.site\/downloads\/.+\.exe$/i.test(link)) {
+    return { ok: false, error: 'Invalid update link' }
+  }
+  const target = join(app.getPath('temp'), `AGENT-FOX-Update-${Date.now()}.exe`)
+  try {
+    const res = await fetch(link, { signal: AbortSignal.timeout(900000) })
+    if (!res.ok || !res.body) return { ok: false, error: `Download failed (${res.status})` }
+    const total = Number(res.headers.get('content-length') || 0)
+    const parts = []
+    let received = 0
+    for await (const chunk of res.body) {
+      parts.push(Buffer.from(chunk))
+      received += chunk.length
+      if (total) event.sender.send('findthem:update-progress', Math.min(99, Math.round((received / total) * 100)))
+    }
+    writeFileSync(target, Buffer.concat(parts))
+    event.sender.send('findthem:update-progress', 100)
+    spawn(target, [], { detached: true, stdio: 'ignore' }).unref()
+    setTimeout(() => app.quit(), 1200)
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) }
+  }
+})
 
 // ─── windows ────────────────────────────────────────────────────────────────
 

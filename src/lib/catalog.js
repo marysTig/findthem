@@ -1,5 +1,10 @@
 // Categories, plans and feature gating shared by the renderer.
 
+/** Credits given to a new account: enough for two live leads. */
+export const SIGNUP_CREDITS = 10
+/** Credits charged for one live lead record. */
+export const CREDITS_PER_LEAD = 5
+
 export const CATEGORIES = [
   { key: 'restaurants', label: 'Restaurants' },
   { key: 'hotels', label: 'Hotels' },
@@ -20,8 +25,9 @@ export const PLAN_LIST = [
     name: 'Starter',
     price: 19,
     credits: 100,
+    leads: 20,
     tagline: 'For testing a market',
-    features: ['100 lead credits / month', 'Basic filters', 'CSV export', 'Private searches & saved leads'],
+    features: ['20 leads / month (100 credits)', 'Basic filters', 'CSV export', 'Private searches & saved leads'],
     limits: { advancedFilters: false, xlsx: false, lists: false, crm: false, maxResults: 100 },
   },
   {
@@ -29,8 +35,9 @@ export const PLAN_LIST = [
     name: 'Growth',
     price: 39,
     credits: 300,
+    leads: 60,
     tagline: 'For active outbound teams',
-    features: ['300 lead credits / month', 'Advanced filters', 'CSV + Excel (XLSX) exports', 'Saved lead lists', 'Search history'],
+    features: ['60 leads / month (300 credits)', 'Advanced filters', 'CSV + Excel (XLSX) exports', 'Saved lead lists', 'Search history'],
     limits: { advancedFilters: true, xlsx: true, lists: true, crm: false, maxResults: 300 },
   },
   {
@@ -38,8 +45,9 @@ export const PLAN_LIST = [
     name: 'Pro',
     price: 79,
     credits: 1000,
+    leads: 200,
     tagline: 'Full prospecting workspace',
-    features: ['1,000 lead credits / month', 'All filters', 'Lead management (statuses & notes)', 'Advanced exports', 'Priority support'],
+    features: ['200 leads / month (1,000 credits)', 'All filters', 'Lead management (statuses & notes)', 'Advanced exports', 'Priority support'],
     limits: { advancedFilters: true, xlsx: true, lists: true, crm: true, maxResults: 500 },
   },
 ]

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, fmtDate } from '../api.js'
 import { useAuth } from '../auth.js'
 import { Card, CardHeader, Icon, useToast } from '../components.jsx'
-import { isDesktop } from '../desktop.js'
+import { isDesktop, appVersion, checkUpdate, installUpdate } from '../desktop.js'
 import { readGooglePlacesKey, saveGooglePlacesKey } from '../lib/providers.js'
 
 export default function Profile() {
@@ -12,11 +12,28 @@ export default function Profile() {
   const [form, setForm] = useState({ fullName: '', company: '', country: '' })
   const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '', confirm: '' })
   const [places, setPlaces] = useState({ saved: false, draft: '' })
+  const [update, setUpdate] = useState(null)
+  const [updating, setUpdating] = useState(false)
   const [busy, setBusy] = useState('')
 
   useEffect(() => {
     if (user) setForm({ fullName: user.fullName || '', company: user.company || '', country: user.country || '' })
   }, [user])
+
+  useEffect(() => {
+    if (!isDesktop) return
+    checkUpdate().then((info) => setUpdate(info)).catch(() => {})
+  }, [])
+
+  const runUpdate = async () => {
+    if (!update?.url) return
+    setUpdating(true)
+    const result = await installUpdate(update.url)
+    if (!result?.ok) {
+      setUpdating(false)
+      toast.push(result?.error || 'The update could not start.', 'error')
+    }
+  }
 
   useEffect(() => {
     if (!isDesktop) return
@@ -131,7 +148,7 @@ export default function Profile() {
               {!user?.isAdmin ? (
                 <div><dt>Plan</dt><dd>{session?.plan?.name} · {session?.plan?.status}</dd></div>
               ) : null}
-              <div><dt>Lead credits</dt><dd>{user?.creditsRemaining ?? 0}</dd></div>
+              <div><dt>Lead credits</dt><dd>{user?.creditsRemaining ?? 0} · 5 credits per lead</dd></div>
               <div><dt>Member since</dt><dd>{fmtDate(user?.createdAt)}</dd></div>
               <div><dt>Account ID</dt><dd className="mono">#{user?.id}</dd></div>
             </dl>
@@ -216,6 +233,18 @@ export default function Profile() {
               </form>
             ) : (
               <p className="small muted">Open the desktop app to add a search API key.</p>
+            )}
+          </Card>
+
+          <Card>
+            <CardHeader title="App version" subtitle="Keep the desktop app up to date." />
+            <p className="small">Installed: v{appVersion || '1.0.0'}</p>
+            {update?.available ? (
+              <button className="btn btn-primary" onClick={runUpdate} disabled={updating}>
+                {updating ? 'Downloading update…' : `Update to v${update.latest}`}
+              </button>
+            ) : (
+              <span className="small muted">You have the latest version.</span>
             )}
           </Card>
 

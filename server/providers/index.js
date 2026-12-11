@@ -38,8 +38,8 @@ export function allowsExport(providerId) {
 /**
  * Runs a search through the configured provider.
  * `auto` uses the Google Places API when a key is set, then the Google Maps
- * browser engine, and only falls back to the clearly labelled demo dataset
- * when neither answers.
+ * browser engine. There is no sample fallback: without a live source the
+ * search fails with a clear message.
  */
 export async function runSearch(params) {
   const mode = activeProviderId()
@@ -65,9 +65,5 @@ export async function runSearch(params) {
     }
   }
 
-  const fallback = await demo.search(params)
-  return {
-    ...fallback,
-    note: `No live source returned records (${problems.join(' | ')}). Clearly labelled demo records are shown instead. ${fallback.note}`,
-  }
+  throw new Error(`Live search is not available right now. ${problems.join(' | ')}`)
 }

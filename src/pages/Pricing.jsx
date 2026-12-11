@@ -78,7 +78,7 @@ export default function Pricing({ publicPage = false }) {
         <span className="eyebrow">Pricing</span>
         <h1>Plans that scale with your outbound motion</h1>
         <p className="muted">
-          Lead credits are consumed only by live discovery runs — demo records are always free and clearly labelled.
+          Every live lead costs 5 credits. New accounts start with 10 credits (2 leads), no card required.
         </p>
       </section>
 
@@ -97,13 +97,13 @@ export default function Pricing({ publicPage = false }) {
       <section className="public-faq stack gap-12">
         <h2>How credits work</h2>
         <p className="muted">
-          One credit is charged per live business record returned by a search. Records that were already stored are
-          re-used without an extra charge when they reappear. Demo mode never consumes credits.
+          Each live business record returned by a search costs 5 credits. Records that were already stored are
+          re-used without an extra charge when they reappear. New accounts start with 10 credits, enough for 2 leads.
         </p>
         <h2>Where the data comes from</h2>
         <p className="muted">
           AGENT FOX returns real business records. Phone, email and website appear only when the business
-          publishes them. Sample rows are always labelled as samples.
+          publishes them. No record is invented.
         </p>
       </section>
     </div>

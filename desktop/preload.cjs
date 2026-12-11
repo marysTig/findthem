@@ -17,4 +17,11 @@ contextBridge.exposeInMainWorld('findthem', {
   placeDetails: (payload) => ipcRenderer.invoke('findthem:place-details', payload),
   placesSearch: (payload) => ipcRenderer.invoke('findthem:places-search', payload),
   quit: () => ipcRenderer.invoke('findthem:quit'),
+  updateCheck: () => ipcRenderer.invoke('findthem:update-check'),
+  updateInstall: (url) => ipcRenderer.invoke('findthem:update-install', url),
+  onUpdateProgress: (callback) => {
+    const handler = (_event, percent) => callback(percent)
+    ipcRenderer.on('findthem:update-progress', handler)
+    return () => ipcRenderer.removeListener('findthem:update-progress', handler)
+  },
 })

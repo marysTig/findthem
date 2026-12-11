@@ -140,7 +140,6 @@ export default function Dashboard() {
                     <strong>{s.label}</strong>
                     <small>
                       {s.resultsCount} business{s.resultsCount === 1 ? '' : 'es'} found · {providerLabel(s.provider)}
-                      {s.mode === 'demo' ? ' · demo' : ''}
                     </small>
                   </span>
                   <span className="dash-activity-time">{ago(s.createdAt)}</span>

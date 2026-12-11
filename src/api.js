@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx'
 import { supabase } from './supabase.js'
-import { CATEGORIES, PLANS, PLAN_LIST, PAYMENT_STATUS, categoryLabel, limitsOf, can } from './lib/catalog.js'
+import { CATEGORIES, PLANS, PLAN_LIST, PAYMENT_STATUS, categoryLabel, limitsOf, can, CREDITS_PER_LEAD, SIGNUP_CREDITS } from './lib/catalog.js'
 import { scoreLead, scoreBand } from './lib/scoring.js'
 import { runSearch, fetchPlaceDetails, placesConfigured, mapsConfigured } from './lib/providers.js'
 import { COUNTRIES } from '../server/geo.js'
@@ -26,7 +26,6 @@ export class ApiError extends Error {
 const SOURCE_LABELS = {
   google_places: 'Live data',
   google_maps: 'Live data',
-  demo: 'Sample data',
 }
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -95,7 +94,7 @@ async function profile(user) {
       plan: 'pro',
       plan_status: 'trial',
       trial_ends_at: new Date(Date.now() + 14 * 86400000).toISOString(),
-      credits_remaining: 1000,
+      credits_remaining: SIGNUP_CREDITS,
     })
     .select('*')
     .single()
@@ -187,23 +186,23 @@ async function createSearch(user, body) {
     limit: ctx.limit,
   })
 
-  const live = result.provider !== 'demo'
   let records = result.records || []
   let truncated = false
 
   const plan = toPlan(user)
   const remaining = Number(user.credits_remaining ?? 0)
+  // One live lead costs CREDITS_PER_LEAD credits (5). Search only for what the
+  // account can pay, so a short balance never blocks the whole run.
+  const affordableLeads = Math.floor(remaining / CREDITS_PER_LEAD)
 
-  if (live) {
-    if (remaining <= 0) {
-      throw new ApiError('You have no lead credits left. Upgrade your plan to keep prospecting.', 402, 'no_credits')
-    }
-    if (records.length > remaining) {
-      records = records.slice(0, remaining)
-      truncated = true
-    }
+  if (affordableLeads <= 0) {
+    throw new ApiError(`Not enough lead credits. Each lead costs ${CREDITS_PER_LEAD} credits.`, 402, 'no_credits')
   }
-  const creditsSpent = live ? records.length : 0
+  if (records.length > affordableLeads) {
+    records = records.slice(0, affordableLeads)
+    truncated = true
+  }
+  const creditsSpent = records.length * CREDITS_PER_LEAD
 
   const label = searchLabel(ctx)
   const scoringCtx = { categories: ctx.categories, keyword: ctx.keyword, country: ctx.country, region: ctx.region, city: ctx.cities[0] }
@@ -291,7 +290,7 @@ async function createSearch(user, body) {
     })
     if (spendError) {
       if (String(spendError.message).includes('NO_CREDITS')) {
-        throw new ApiError('You have no lead credits left. Upgrade your plan to keep prospecting.', 402, 'no_credits')
+        throw new ApiError(`Not enough lead credits. Each lead costs ${CREDITS_PER_LEAD} credits.`, 402, 'no_credits')
       }
       throw new ApiError(spendError.message, 500)
     }
@@ -660,15 +659,6 @@ export async function api(path, { method = 'GET', body } = {}) {
           enabled: true,
           configured: mapsConfigured(),
           notes: '',
-        },
-        {
-          id: 'demo',
-          label: 'Sample data',
-          license: 'Sample rows — not real businesses',
-          allowsCommercialExport: false,
-          enabled: true,
-          configured: true,
-          notes: 'Clearly labelled sample records used when no live provider answers.',
         },
       ],
       payment: PAYMENT_STATUS,
@@ -1197,4 +1187,4 @@ export const fmtDateTime = (iso) => {
 
 export const numberFmt = (n) => Number(n || 0).toLocaleString()
 
-export const providerLabel = (id) => (id === 'demo' ? 'Sample data' : id ? 'Live data' : '—')
+export const providerLabel = (id) => (id ? 'Live data' : '—')

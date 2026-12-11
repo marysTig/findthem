@@ -125,7 +125,6 @@ const VERIFICATION = {
   website_reachable: { label: 'Website reachable', tone: 'green' },
   website_unreachable: { label: 'Website unreachable', tone: 'red' },
   unverified: { label: 'Unverified', tone: 'gray' },
-  demo: { label: 'Demo record', tone: 'amber' },
 }
 
 export function VerificationPill({ status }) {
@@ -330,14 +329,7 @@ export function LeadDrawer({ leadId, onClose, onChanged }) {
               <ScorePill score={lead.qualityScore} />
               <VerificationPill status={lead.verificationStatus} />
               <span className="pill pill-gray">{lead.categoryLabel}</span>
-              {lead.isDemo ? <span className="pill pill-amber">Demo data</span> : null}
             </div>
-
-            {lead.isDemo ? (
-              <div className="alert alert-warn">
-                This is a demo record. It is not a real business and contains no contact information.
-              </div>
-            ) : null}
 
             <dl className="detail-grid">
               <div><dt>Country</dt><dd>{lead.country || '—'}</dd></div>
@@ -396,8 +388,8 @@ export function LeadDrawer({ leadId, onClose, onChanged }) {
                 <button
                   className="btn btn-ghost btn-sm"
                   onClick={refreshSource}
-                  disabled={lead.isDemo || busy === 'refresh'}
-                  title={lead.isDemo ? 'Demo records have no source record' : 'Re-read this business from its source'}
+                  disabled={busy === 'refresh'}
+                  title="Re-read this business from its source"
                 >
                   <Icon name="refresh" size={15} />
                   {busy === 'refresh' ? 'Refreshing…' : 'Refresh from source'}

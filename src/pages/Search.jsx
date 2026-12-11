@@ -150,7 +150,7 @@ export default function SearchPage() {
         },
       })
       setSearchInfo(result)
-      toast.push(`${result.resultsCount} lead(s) found · ${result.creditsSpent} credit(s) used`, result.mode === 'demo' ? 'info' : 'success')
+                    toast.push(`${result.resultsCount} lead(s) found · ${result.creditsSpent} credit(s) used`, 'success')
       await refresh()
       await loadResults(result.searchId, { page: 1, filters: blankFilters })
     } catch (err) {
@@ -207,7 +207,7 @@ export default function SearchPage() {
         filters,
         businessIds: selection.size ? [...selection] : [],
       })
-      toast.push(`Exported ${res.count} lead(s)${res.skipped ? ` — ${res.skipped} demo record(s) skipped` : ''}`, 'success')
+      toast.push(`Exported ${res.count} lead(s)${res.skipped ? ` — ${res.skipped} record(s) skipped` : ''}`, 'success')
     } catch (err) {
       toast.push(err.message, 'error')
     } finally {
@@ -387,9 +387,7 @@ export default function SearchPage() {
 
           <div className="row between wrap gap-12">
             <p className="small muted">
-              {meta.providers.find((p) => p.id !== 'demo' && p.configured)
-                ? 'Live business data.'
-                : 'Live search is not available right now — results are samples.'}
+              {meta.providers.some((p) => p.configured) ? 'Live business data.' : 'Live search is not available right now.'}
             </p>
             <button className="btn btn-primary" disabled={running}>
               <Icon name="search" size={16} /> {running ? 'Searching…' : 'Search businesses'}
@@ -419,8 +417,7 @@ export default function SearchPage() {
             title={searchInfo.label || 'Search results'}
             subtitle={
               <>
-                {numberFmt(paging.total)} result(s)
-                {searchInfo.mode === 'demo' ? ' · sample records' : ' · live records'}
+                {numberFmt(paging.total)} result(s) · live records
               </>
             }
             actions={
@@ -440,7 +437,7 @@ export default function SearchPage() {
           />
 
           {searchInfo.note ? (
-            <div className={`alert ${searchInfo.mode === 'demo' ? 'alert-warn' : 'alert-info'} slim`}>
+            <div className="alert alert-info slim">
               <Icon name="alert" size={16} /> <span>{searchInfo.note}</span>
             </div>
           ) : null}
@@ -515,7 +512,6 @@ export default function SearchPage() {
                           <strong>{lead.name}</strong>
                         </button>
                         <div className="row gap-4 wrap mt-2">
-                          {lead.isDemo ? <span className="pill pill-amber">Demo</span> : null}
                           {lead.savedId ? <span className="pill pill-green">Saved</span> : null}
                         </div>
                       </td>

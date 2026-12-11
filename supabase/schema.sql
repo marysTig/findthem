@@ -15,7 +15,7 @@ create table if not exists public.profiles (
   plan              text not null default 'pro',
   plan_status       text not null default 'trial',
   trial_ends_at     timestamptz,
-  credits_remaining integer not null default 1000,
+  credits_remaining integer not null default 10,
   created_at        timestamptz not null default now()
 );
 
@@ -244,13 +244,13 @@ begin
     coalesce(new.raw_user_meta_data->>'plan', 'pro'),
     'trial',
     now() + interval '14 days',
-    1000,
+    10,
     now()
   )
   on conflict (id) do nothing;
 
   insert into public.credit_ledger (user_id, delta, reason, created_at)
-  values (new.id, 1000, 'Trial credits', now());
+  values (new.id, 10, 'Trial credits', now());
 
   return new;
 end;

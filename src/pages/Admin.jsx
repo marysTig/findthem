@@ -358,7 +358,7 @@ export default function Admin() {
                 <tbody>
                   {searches.rows.map((s) => (
                     <tr key={s.id}>
-                      <td><strong>{s.label}</strong>{s.mode === 'demo' ? <span className="pill pill-amber ml-8">Demo</span> : null}</td>
+                      <td><strong>{s.label}</strong></td>
                       <td className="muted small">{s.user?.email || '—'}</td>
                       <td className="muted">{providerLabel(s.provider)}</td>
                       <td className="num">{numberFmt(s.resultsCount)}</td>
