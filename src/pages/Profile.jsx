@@ -4,6 +4,8 @@ import { useAuth } from '../auth.js'
 import { Card, CardHeader, Icon, useToast } from '../components.jsx'
 import { isDesktop, appVersion, checkUpdate, installUpdate } from '../desktop.js'
 import { readGooglePlacesKey, saveGooglePlacesKey } from '../lib/providers.js'
+import { WORLD_COUNTRIES } from '../lib/countries.js'
+import { BANK_TRANSFER, paymentMethodFor } from '../lib/payments.js'
 
 export default function Profile() {
   const { session, refresh, logout } = useAuth()
@@ -128,7 +130,22 @@ export default function Profile() {
             </label>
             <label className="field">
               <span className="field-label">Country</span>
-              <input className="input" value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} />
+              <select
+                className="input"
+                required
+                value={form.country}
+                onChange={(e) => setForm({ ...form, country: e.target.value })}
+              >
+                <option value="">Select your country</option>
+                {WORLD_COUNTRIES.map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+              <span className="small muted">
+                {paymentMethodFor(form.country) === BANK_TRANSFER
+                  ? 'You pay by bank transfer (RIB).'
+                  : 'You pay by card or PayPal.'}
+              </span>
             </label>
             <label className="field">
               <span className="field-label">Email</span>

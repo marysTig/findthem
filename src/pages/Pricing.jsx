@@ -5,7 +5,7 @@ import { useAuth } from '../auth.js'
 import { Icon, Spinner } from '../components.jsx'
 import logo from '../logo.png'
 
-export function PlanCards({ plans, currentPlan, onChoose, busyPlan, payment }) {
+export function PlanCards({ plans, currentPlan, onChoose, busyPlan, payment, cta = 'Choose' }) {
   return (
     <div className="plan-grid">
       {plans.map((plan) => {
@@ -27,11 +27,11 @@ export function PlanCards({ plans, currentPlan, onChoose, busyPlan, payment }) {
             {onChoose ? (
               <button
                 className={`btn ${current ? 'btn-ghost' : 'btn-primary'} btn-full`}
-                disabled={current || !!busyPlan || !payment?.configured}
+                disabled={current || !!busyPlan || (payment ? !payment.configured : false)}
                 onClick={() => onChoose(plan.id)}
-                title={!payment?.configured ? 'Billing is pending configuration' : ''}
+                title={payment && !payment.configured ? 'Billing is pending configuration' : ''}
               >
-                {current ? 'Your plan' : busyPlan === plan.id ? 'Opening checkout…' : `Choose ${plan.name}`}
+                {current ? 'Your plan' : busyPlan === plan.id ? 'Opening checkout…' : `${cta} ${plan.name}`}
               </button>
             ) : (
               <Link className="btn btn-primary btn-full" to="/signup">Start with {plan.name}</Link>
@@ -84,15 +84,14 @@ export default function Pricing({ publicPage = false }) {
 
       <PlanCards plans={meta.plans} currentPlan={session?.user?.plan} />
 
-      {!meta.payment.configured ? (
-        <div className="alert alert-warn public-note">
-          <div>
-            <strong>Billing is pending configuration.</strong>
-            <p className="small">{meta.payment.note}</p>
-            <p className="small muted">Required server variables: {meta.payment.missing.join(', ')}</p>
-          </div>
+      <div className="alert alert-info public-note">
+        <div>
+          <strong>Payment method depends on your country.</strong>
+          <p className="small">
+            Algeria: bank transfer to our RIB account. Other countries: card or PayPal through Paddle.
+          </p>
         </div>
-      ) : null}
+      </div>
 
       <section className="public-faq stack gap-12">
         <h2>How credits work</h2>

@@ -67,11 +67,20 @@ export const can = (planId, feature) => {
   return true
 }
 
-// No payment provider is wired into the packaged desktop app, so checkout is
-// always explicitly reported as pending configuration — never simulated.
+// Payment method by country: bank transfer (RIB) in Algeria, Paddle elsewhere.
+// Nothing is simulated: a plan changes only when the payment really arrives.
 export const PAYMENT_STATUS = {
   configured: false,
-  provider: 'stripe',
-  missing: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'APP_ORIGIN'],
-  note: 'Billing is pending configuration. No payment is simulated: plan changes stay disabled until a payment provider is connected.',
+  providers: ['paddle', 'bank_transfer'],
+  methods: [
+    { id: 'bank_transfer', label: 'Bank transfer (RIB)', countries: 'Algeria' },
+    { id: 'paddle', label: 'Card and PayPal', countries: 'All other countries' },
+  ],
+  missing: [
+    'VITE_PADDLE_CLIENT_TOKEN',
+    'VITE_PADDLE_PRICE_STARTER',
+    'VITE_PADDLE_PRICE_GROWTH',
+    'VITE_PADDLE_PRICE_PRO',
+  ],
+  note: 'Algeria: bank transfer to the RIB account. Other countries: card or PayPal through Paddle.',
 }

@@ -2,13 +2,26 @@ import { useEffect, useState } from 'react'
 import { api, fmtDate, numberFmt } from '../api.js'
 import { Card, CardHeader, Icon, Spinner, useToast } from '../components.jsx'
 import { PlanCards } from './Pricing.jsx'
+import { useAuth } from '../auth.js'
+import {
+  BANK_TRANSFER,
+  bankTransfer,
+  bankTransferReady,
+  openPaddleCheckout,
+  paddleReady,
+  paymentMethodFor,
+  whatsappReady,
+  whatsappProofLink,
+} from '../lib/payments.js'
 
 export default function Billing() {
   const toast = useToast()
+  const { session, refresh } = useAuth()
+  const user = session?.user
+  const method = paymentMethodFor(user?.country)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [busyPlan, setBusyPlan] = useState('')
-  const [pending, setPending] = useState(null)
 
   useEffect(() => {
     api('/api/billing')
@@ -16,18 +29,31 @@ export default function Billing() {
       .catch((err) => setError(err.message))
   }, [])
 
+  const copy = async (value, label) => {
+    try {
+      await navigator.clipboard.writeText(value)
+      toast.push(`${label} copied`, 'success')
+    } catch {
+      toast.push('Copy failed. Select the text and copy it.', 'error')
+    }
+  }
+
   const choose = async (planId) => {
     setBusyPlan(planId)
-    setPending(null)
     try {
-      const res = await api('/api/billing/checkout', { method: 'POST', body: { plan: planId } })
-      toast.push(res.message || 'Checkout opened', 'info')
+      const planName = data?.plans?.find((p) => p.id === planId)?.name || planId
+      await openPaddleCheckout({
+        planId,
+        planName,
+        email: user?.email,
+        userId: user?.id,
+        onCompleted: () => {
+          toast.push('Payment received. Your plan is added after Paddle confirms it.', 'success')
+          refresh().catch(() => {})
+        },
+      })
     } catch (err) {
-      if (err.status === 503) {
-        setPending(err.data || { message: err.message })
-      } else {
-        toast.push(err.message, 'error')
-      }
+      toast.push(err.message, 'error')
     } finally {
       setBusyPlan('')
     }
@@ -36,7 +62,7 @@ export default function Billing() {
   if (error) return <div className="alert alert-error">{error}</div>
   if (!data) return <Spinner label="Loading your plan…" />
 
-  const { plan, plans, credits, ledger, subscription, payment } = data
+  const { plan, plans, credits, ledger, subscription } = data
 
   return (
     <div className="page stack gap-20">
@@ -72,40 +98,140 @@ export default function Billing() {
           </div>
         </Card>
 
-        <Card>
-          <CardHeader title="Payment provider" subtitle="Real billing only — no simulated payments." />
-          <div className={`alert ${payment.configured ? 'alert-success' : 'alert-warn'}`}>
-            <div>
-              <strong>{payment.configured ? 'Connected' : 'Pending configuration'}</strong>
-              <p className="small">{payment.note}</p>
-              {!payment.configured ? (
-                <p className="small muted">Required server variables: {payment.missing.join(', ')}</p>
-              ) : null}
-            </div>
-          </div>
-          {pending ? (
-            <div className="alert alert-info">
+        {method === BANK_TRANSFER ? (
+          <Card>
+            <CardHeader title="Payment method" subtitle="Your account country is Algeria, so you pay by bank transfer." />
+            {bankTransferReady ? (
+              <>
+                <dl className="detail-grid single">
+                  <div><dt>Account name</dt><dd>{bankTransfer.accountName}</dd></div>
+                  {bankTransfer.bankName ? <div><dt>Bank</dt><dd>{bankTransfer.bankName}</dd></div> : null}
+                  <div>
+                    <dt>RIB</dt>
+                    <dd className="mono">
+                      {bankTransfer.rib}{' '}
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy(bankTransfer.rib, 'RIB')}>
+                        Copy
+                      </button>
+                    </dd>
+                  </div>
+                  {bankTransfer.swift ? (
+                    <div>
+                      <dt>SWIFT / BIC</dt>
+                      <dd className="mono">
+                        {bankTransfer.swift}{' '}
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy(bankTransfer.swift, 'SWIFT')}>
+                          Copy
+                        </button>
+                      </dd>
+                    </div>
+                  ) : null}
+                  <div><dt>Currency</dt><dd>{bankTransfer.currency}</dd></div>
+                  {whatsappReady ? (
+                    <div>
+                      <dt>WhatsApp (proof)</dt>
+                      <dd className="mono">
+                        {bankTransfer.whatsapp}{' '}
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy(bankTransfer.whatsapp, 'WhatsApp number')}>
+                          Copy
+                        </button>
+                      </dd>
+                    </div>
+                  ) : null}
+                  <div><dt>Reference</dt><dd className="mono">AF-{String(user?.id || '').slice(0, 8)}</dd></div>
+                </dl>
+                <ol className="small stack gap-8 mt-12">
+                  <li>Transfer the amount of your plan to the RIB account above.</li>
+                  <li>Use your reference in the transfer note.</li>
+                  <li>
+                    Send the payment proof {whatsappReady ? 'on WhatsApp' : `to ${bankTransfer.contactEmail}`}
+                    {whatsappReady ? ` (${bankTransfer.whatsapp})` : ''}.
+                  </li>
+                  <li>We add your plan and credits after the transfer arrives.</li>
+                </ol>
+                {whatsappReady ? (
+                  <a
+                    className="btn btn-primary btn-sm mt-12"
+                    href={whatsappProofLink(`AF-${String(user?.id || '').slice(0, 8)}`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Send proof on WhatsApp
+                  </a>
+                ) : (
+                  <p className="small muted mt-12">
+                    WhatsApp number not set yet. Send the proof to {bankTransfer.contactEmail}.
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="alert alert-warn">
+                <div>
+                  <strong>The RIB account is not open yet.</strong>
+                  <p className="small">Send a message to {bankTransfer.contactEmail} to get the bank details.</p>
+                  {whatsappReady ? (
+                    <p className="small">
+                      Or on WhatsApp: <span className="mono">{bankTransfer.whatsapp}</span>
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            )}
+          </Card>
+        ) : (
+          <Card>
+            <CardHeader title="Payment method" subtitle="Your account country pays by card or PayPal." />
+            <div className={`alert ${paddleReady ? 'alert-success' : 'alert-warn'}`}>
               <div>
-                <strong>{pending.message}</strong>
-                {pending.requiredEnv?.length ? (
-                  <p className="small muted">Set on the server: {pending.requiredEnv.join(', ')}</p>
-                ) : null}
+                <strong>{paddleReady ? 'Card and PayPal are open' : 'Card payment is not open yet'}</strong>
+                <p className="small">
+                  {paddleReady
+                    ? 'Payments are handled by Paddle. The money is charged when you finish the checkout.'
+                    : `Card payment is being set up. Send a message to ${bankTransfer.contactEmail} to pay now.`}
+                </p>
               </div>
             </div>
-          ) : null}
-        </Card>
+          </Card>
+        )}
       </div>
 
-      <Card>
-        <CardHeader title="Change plan" subtitle="Plan changes require a configured payment provider." />
-        <PlanCards
-          plans={plans}
-          currentPlan={plan.id}
-          onChoose={choose}
-          busyPlan={busyPlan}
-          payment={payment}
-        />
-      </Card>
+      {method === BANK_TRANSFER ? (
+        <Card>
+          <CardHeader
+            title="Choose your plan"
+            subtitle="Send the amount of the plan you want. The price is in US dollars."
+          />
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Plan</th><th className="num">Price</th><th className="num">Credits</th><th>Status</th></tr></thead>
+              <tbody>
+                {plans.map((p) => (
+                  <tr key={p.id}>
+                    <td><strong>{p.name}</strong> <span className="muted small">{p.tagline}</span></td>
+                    <td className="num">${p.price}/month</td>
+                    <td className="num">{numberFmt(p.credits)}</td>
+                    <td>{plan.id === p.id ? <span className="pill pill-blue">Your plan</span> : <span className="muted small">Transfer the amount to choose it</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="small muted mt-12">
+            <Icon name="shield" size={14} /> No payment is simulated. Your plan changes only after the transfer arrives.
+          </p>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader title="Change plan" subtitle="The plan starts after Paddle confirms the payment." />
+          <PlanCards
+            plans={plans}
+            currentPlan={plan.id}
+            onChoose={choose}
+            busyPlan={busyPlan}
+            cta="Pay for"
+          />
+        </Card>
+      )}
 
       <Card>
         <CardHeader title="Credit usage" subtitle="Most recent ledger entries." />

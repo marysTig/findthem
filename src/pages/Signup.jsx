@@ -81,6 +81,10 @@ export default function Signup() {
           </label>
         </div>
 
+        <p className="small muted">
+          Payment method depends on your country: bank transfer (RIB) in Algeria, card or PayPal elsewhere.
+        </p>
+
         <label className="field">
           <span className="field-label">Password</span>
           <input className="input" type="password" autoComplete="new-password" required value={form.password} onChange={update('password')} placeholder="At least 8 characters" />
