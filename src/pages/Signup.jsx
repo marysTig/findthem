@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth.js'
 import AuthShell from './AuthShell.jsx'
 import { Icon } from '../components.jsx'
+import { WORLD_COUNTRIES } from '../lib/countries.js'
 
 export default function Signup() {
   const { signup } = useAuth()
@@ -16,6 +17,10 @@ export default function Signup() {
   const submit = async (event) => {
     event.preventDefault()
     setError('')
+    if (!form.country) {
+      setError('Select your country.')
+      return
+    }
     if (form.password.length < 8) {
       setError('Password must be at least 8 characters long.')
       return
@@ -66,8 +71,13 @@ export default function Signup() {
             <input className="input" value={form.company} onChange={update('company')} placeholder="Acme Ltd" />
           </label>
           <label className="field">
-            <span className="field-label">Country <span className="muted">(optional)</span></span>
-            <input className="input" value={form.country} onChange={update('country')} placeholder="United Kingdom" />
+            <span className="field-label">Country</span>
+            <select className="input" required value={form.country} onChange={update('country')}>
+              <option value="">Select your country</option>
+              {WORLD_COUNTRIES.map((name) => (
+                <option key={name} value={name}>{name}</option>
+              ))}
+            </select>
           </label>
         </div>
 

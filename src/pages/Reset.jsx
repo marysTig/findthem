@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../supabase.js'
-import AuthShell from './AuthShell.jsx'
 import { Icon } from '../components.jsx'
+import logo from '../logo.png'
 
 // The reset email links back here with a recovery token in the URL. Supabase
 // reads that token on load (detectSessionInUrl) and opens a short session, so
@@ -16,14 +16,29 @@ function hashError() {
   return params.get('error_description') || params.get('error') || ''
 }
 
+function strengthOf(value) {
+  let score = 0
+  if (value.length >= 8) score += 1
+  if (value.length >= 12) score += 1
+  if (/[a-z]/.test(value) && /[A-Z]/.test(value)) score += 1
+  if (/\d/.test(value)) score += 1
+  if (/[^A-Za-z0-9]/.test(value)) score += 1
+  return Math.min(4, score)
+}
+
+const STRENGTH_LABEL = ['Too short', 'Weak', 'Fair', 'Good', 'Strong']
+
 export default function Reset() {
   const navigate = useNavigate()
   const [status, setStatus] = useState('checking')
   const [note, setNote] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [show, setShow] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  const strength = useMemo(() => strengthOf(password), [password])
 
   useEffect(() => {
     let alive = true
@@ -83,54 +98,121 @@ export default function Reset() {
   }
 
   return (
-    <AuthShell
-      title="Choose a new password"
-      subtitle="Your reset link is valid for one hour."
-      footer={<p className="small muted"><Link to="/login">Back to sign in</Link></p>}
-    >
-      {status === 'checking' ? (
-        <div className="alert alert-info"><Icon name="refresh" size={16} /> Checking your reset link…</div>
-      ) : status === 'missing' ? (
-        <div className="stack gap-12">
-          <div className="alert alert-warn">
-            <Icon name="alert" size={16} /> This reset link is not valid or has expired.
-          </div>
-          {note ? <p className="small muted">{note}</p> : null}
-          <Link className="btn btn-primary btn-full" to="/forgot">Request a new link</Link>
-        </div>
-      ) : status === 'done' ? (
-        <div className="alert alert-success"><Icon name="check" size={16} /> Password updated. Redirecting to sign in…</div>
-      ) : (
-        <form className="stack gap-16" onSubmit={submit} noValidate>
-          {error ? <div className="alert alert-error"><Icon name="alert" size={16} /> {error}</div> : null}
-          <label className="field">
-            <span className="field-label">New password</span>
-            <input
-              className="input"
-              type="password"
-              autoComplete="new-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 8 characters"
-            />
-          </label>
-          <label className="field">
-            <span className="field-label">Confirm new password</span>
-            <input
-              className="input"
-              type="password"
-              autoComplete="new-password"
-              required
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-            />
-          </label>
-          <button className="btn btn-primary btn-full" disabled={busy}>
-            {busy ? 'Updating…' : 'Update password'}
-          </button>
-        </form>
-      )}
-    </AuthShell>
+    <div className="rp-page">
+      <div className="rp-orb rp-orb-a" aria-hidden="true" />
+      <div className="rp-orb rp-orb-b" aria-hidden="true" />
+
+      <main className="rp-shell">
+        <Link to="/" className="rp-brand">
+          <span className="rp-logo"><img src={logo} alt="AGENT FOX" /></span>
+          <span className="rp-brand-text">
+            <strong>AGENT FOX</strong>
+            <small>Find smarter. Grow faster.</small>
+          </span>
+        </Link>
+
+        <section className="rp-card">
+          <header className="rp-head">
+            <span className="rp-badge"><Icon name="shield" size={13} /> Secure reset</span>
+            <h1>Choose a new password</h1>
+            <p>Your reset link is valid for one hour.</p>
+          </header>
+
+          {status === 'checking' ? (
+            <div className="rp-state">
+              <span className="rp-spinner" aria-hidden="true" />
+              <p>Checking your reset link…</p>
+            </div>
+          ) : status === 'missing' ? (
+            <div className="rp-state">
+              <span className="rp-state-icon rp-warn"><Icon name="alert" size={20} /></span>
+              <div>
+                <strong>This link is not valid or has expired.</strong>
+                {note ? <p className="rp-note">{note}</p> : null}
+              </div>
+              <Link className="rp-btn" to="/forgot">
+                Request a new link
+                <Icon name="arrow" size={16} />
+              </Link>
+            </div>
+          ) : status === 'done' ? (
+            <div className="rp-state">
+              <span className="rp-state-icon rp-ok"><Icon name="check" size={20} /></span>
+              <div>
+                <strong>Password updated.</strong>
+                <p className="rp-note">Redirecting to sign in…</p>
+              </div>
+            </div>
+          ) : (
+            <form className="rp-form" onSubmit={submit} noValidate>
+              {error ? (
+                <div className="rp-alert">
+                  <Icon name="alert" size={15} />
+                  <span>{error}</span>
+                </div>
+              ) : null}
+
+              <label className="rp-field">
+                <span className="rp-label">New password</span>
+                <span className="rp-input">
+                  <Icon name="shield" size={16} />
+                  <input
+                    type={show ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="At least 8 characters"
+                  />
+                  <button
+                    type="button"
+                    className="rp-toggle"
+                    onClick={() => setShow((v) => !v)}
+                    aria-label={show ? 'Hide password' : 'Show password'}
+                  >
+                    {show ? 'Hide' : 'Show'}
+                  </button>
+                </span>
+              </label>
+
+              <div className="rp-strength" data-score={password ? strength : 0}>
+                <span className="rp-meter">
+                  {[1, 2, 3, 4].map((step) => (
+                    <i key={step} className={strength >= step && password ? 'on' : ''} />
+                  ))}
+                </span>
+                <small>{password ? STRENGTH_LABEL[strength] : 'Use 12+ characters with a number and a symbol.'}</small>
+              </div>
+
+              <label className="rp-field">
+                <span className="rp-label">Confirm new password</span>
+                <span className="rp-input">
+                  <Icon name="check" size={16} />
+                  <input
+                    type={show ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    required
+                    value={confirm}
+                    onChange={(e) => setConfirm(e.target.value)}
+                    placeholder="Repeat the password"
+                  />
+                </span>
+              </label>
+
+              <button className="rp-btn" disabled={busy}>
+                {busy ? 'Updating…' : 'Update password'}
+                {busy ? null : <Icon name="arrow" size={16} />}
+              </button>
+            </form>
+          )}
+
+          <p className="rp-foot">
+            <Link to="/login">Back to sign in</Link>
+          </p>
+        </section>
+
+        <p className="rp-legal">Every record keeps its verification status. No record is invented.</p>
+      </main>
+    </div>
   )
 }
