@@ -223,13 +223,24 @@ export default function Billing() {
       ) : (
         <Card>
           <CardHeader title="Change plan" subtitle="The plan starts after Paddle confirms the payment." />
-          <PlanCards
-            plans={plans}
-            currentPlan={plan.id}
-            onChoose={choose}
-            busyPlan={busyPlan}
-            cta="Pay for"
-          />
+          {paddleReady ? (
+            <PlanCards
+              plans={plans}
+              currentPlan={plan.id}
+              onChoose={choose}
+              busyPlan={busyPlan}
+              cta="Pay for"
+            />
+          ) : (
+            <div className="stack gap-12">
+              <button type="button" className="btn btn-primary" disabled>
+                Pay (coming soon)
+              </button>
+              <p className="small muted">
+                Card payment is being set up. No payment is taken and no plan changes until it is ready.
+              </p>
+            </div>
+          )}
         </Card>
       )}
 
