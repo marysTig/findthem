@@ -5,7 +5,7 @@
 // Run the landing build first:  (cd ../findthem-hero && npm run build)
 
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -36,5 +36,16 @@ for (const route of ['login', 'signup', 'forgot', 'reset', 'pricing']) {
   mkdirSync(join(OUT, route), { recursive: true })
   copyFileSync(join(APP, 'index.html'), join(OUT, route, 'index.html'))
 }
+
+// The desktop app reads /downloads/version.json to find the current release.
+// The version comes from package.json, so an update is a version bump plus a build.
+const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+const installer = `AGENT FOX-Setup-${version}.exe`
+mkdirSync(join(OUT, 'downloads'), { recursive: true })
+writeFileSync(
+  join(OUT, 'downloads', 'version.json'),
+  `${JSON.stringify({ version, file: installer, url: `/downloads/${installer}` }, null, 2)}\n`,
+)
+console.log(`Version file: ${version} → /downloads/${installer}`)
 
 console.log(`Official site ready in ${OUT}`)
