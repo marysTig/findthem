@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, downloadExport, fmtDate, numberFmt } from '../api.js'
 import { useAuth } from '../auth.js'
+import { ALL_CATEGORIES_TERM, CATEGORY_GROUPS, categoryLabel } from '../../shared/categories.js'
 import {
   Card, CardHeader, EmptyState, Icon, LeadDrawer, Pagination, ScorePill, Spinner, VerificationPill, useToast,
 } from '../components.jsx'
@@ -42,8 +43,10 @@ export default function SearchPage() {
   const [region, setRegion] = useState('')
   const [cities, setCities] = useState([])
   const [categories, setCategories] = useState([])
-  const [keyword, setKeyword] = useState(() => urlParams.get('q') || '')
-  const [customCategory, setCustomCategory] = useState('')
+  const [customCategory, setCustomCategory] = useState(() => urlParams.get('q') || '')
+  const [allCategories, setAllCategories] = useState(false)
+  const [catFilter, setCatFilter] = useState('')
+  const [openGroups, setOpenGroups] = useState([])
   const [limit, setLimit] = useState(25)
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [advanced, setAdvanced] = useState({ hasWebsite: 'any', hasPhone: 'any', hasEmail: 'any', minScore: 0 })
@@ -121,7 +124,7 @@ export default function SearchPage() {
   // query changes without remounting the page.
   useEffect(() => {
     const q = urlParams.get('q')
-    if (q !== null) setKeyword(q)
+    if (q !== null) setCustomCategory(q)
   }, [urlParams])
 
   useEffect(() => {
@@ -132,11 +135,11 @@ export default function SearchPage() {
   const runSearch = async (event) => {
     event?.preventDefault()
     setBlocked(null)
-    if (!country && !region && cities.length === 0 && !keyword) {
-      toast.push('Choose a location or type a keyword first.', 'error')
+    if (!country && !region && cities.length === 0) {
+      toast.push('Choose a location first.', 'error')
       return
     }
-    if (categories.length === 0 && !customCategory && !keyword) {
+    if (categories.length === 0 && !customCategory && !allCategories) {
       toast.push('Select at least one business category.', 'error')
       return
     }
@@ -145,12 +148,13 @@ export default function SearchPage() {
       const result = await api('/api/search', {
         method: 'POST',
         body: {
-          country, region, cities, categories, keyword, customCategory, limit,
+          country, region, cities, categories, customCategory,
+          keyword: allCategories ? ALL_CATEGORIES_TERM : '', limit,
           filters: { ...advanced },
         },
       })
       setSearchInfo(result)
-                    toast.push(`${result.resultsCount} lead(s) found · ${result.creditsSpent} credit(s) used`, 'success')
+                    toast.push(`${result.resultsCount} lead(s) found · ${result.creditsSpent} credit(s) used · added to My leads`, 'success')
       await refresh()
       await loadResults(result.searchId, { page: 1, filters: blankFilters })
     } catch (err) {
@@ -163,7 +167,36 @@ export default function SearchPage() {
   }
 
   const toggleCity = (city) => setCities((prev) => (prev.includes(city) ? prev.filter((c) => c !== city) : [...prev, city]))
-  const toggleCategory = (key) => setCategories((prev) => (prev.includes(key) ? prev.filter((c) => c !== key) : [...prev, key]))
+  const toggleCategory = (key) => {
+    setAllCategories(false)
+    setCategories((prev) => (prev.includes(key) ? prev.filter((c) => c !== key) : [...prev, key]))
+  }
+
+  const chooseAllCategories = () => {
+    setAllCategories((prev) => !prev)
+    setCategories([])
+    setCustomCategory('')
+  }
+
+  const toggleGroupKeys = (keys) => {
+    setAllCategories(false)
+    setCategories((prev) => {
+      const allOn = keys.every((k) => prev.includes(k))
+      if (allOn) return prev.filter((k) => !keys.includes(k))
+      return [...new Set([...prev, ...keys])]
+    })
+  }
+
+  const toggleGroup = (id) => setOpenGroups((prev) => (prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id]))
+
+  const filterText = catFilter.trim().toLowerCase()
+  const visibleGroups = useMemo(() => {
+    if (!filterText) return CATEGORY_GROUPS
+    return CATEGORY_GROUPS.map((group) => ({
+      ...group,
+      subcategories: group.subcategories.filter((sub) => sub.name.toLowerCase().includes(filterText)),
+    })).filter((group) => group.subcategories.length > 0)
+  }, [filterText])
 
   const toggleRow = (id) => {
     setSelection((prev) => {
@@ -274,20 +307,19 @@ export default function SearchPage() {
             </label>
 
             <label className="field">
-              <span className="field-label">Free-text keyword</span>
-              <input
-                className="input"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                placeholder="e.g. artisan bakery, dental clinic"
-              />
+              <span className="field-label">Number of results</span>
+              <select className="input" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
+                {[10, 25, 50, 100, 200].filter((n) => n <= (limits.maxResults || 100)).map((n) => (
+                  <option key={n} value={n}>{n} results</option>
+                ))}
+              </select>
             </label>
           </div>
 
           <div className="field">
             <span className="field-label">Cities <span className="muted">(select one or more{activeCountry ? ` — ${activeCountry.name}` : ''})</span></span>
             <div className="chips">
-              {!activeCountry ? <p className="small muted">Choose a country to see its cities, or type a keyword to search broadly.</p> : null}
+              {!activeCountry ? <p className="small muted">Choose a country to see its cities.</p> : null}
               {cityOptions.map((c) => (
                 <button
                   type="button"
@@ -303,38 +335,105 @@ export default function SearchPage() {
           </div>
 
           <div className="field">
-            <span className="field-label">Business category <span className="muted">(multi-select)</span></span>
-            <div className="chips">
-              {meta.categories.map((c) => (
-                <button
-                  type="button"
-                  key={c.key}
-                  className={`chip ${categories.includes(c.key) ? 'active' : ''}`}
-                  onClick={() => toggleCategory(c.key)}
-                >
-                  {c.label}
+            <span className="field-label">
+              Business categories <span className="muted">(multi-select)</span>
+            </span>
+            <div className="row gap-8 wrap">
+              <button
+                type="button"
+                className={`chip ${allCategories ? 'active' : ''}`}
+                onClick={chooseAllCategories}
+              >
+                Toutes les catégories
+              </button>
+              {categories.length ? (
+                <button type="button" className="chip" onClick={() => setCategories([])}>
+                  Clear selection ({categories.length})
                 </button>
-              ))}
+              ) : null}
+            </div>
+
+            {allCategories ? (
+              <p className="small muted">
+                No category filter: the search uses the broad term “entreprises”. Add a category or an “Autre catégorie” text to narrow it.
+              </p>
+            ) : null}
+
+            {categories.length ? (
+              <div className="chips mt-8">
+                {categories.map((key) => (
+                  <button type="button" key={key} className="chip active" onClick={() => toggleCategory(key)}>
+                    {categoryLabel(key)} ×
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            <input
+              className="input input-sm mt-8"
+              value={catFilter}
+              onChange={(e) => setCatFilter(e.target.value)}
+              placeholder="Filter categories…"
+            />
+
+            <div className="category-tree">
+              {visibleGroups.map((group) => {
+                const keys = group.subcategories.map((sub) => sub.key)
+                const chosen = keys.filter((key) => categories.includes(key)).length
+                const open = Boolean(filterText) || openGroups.includes(group.id)
+                const allOn = keys.length > 0 && chosen === keys.length
+                return (
+                  <div className="category-group" key={group.id}>
+                    <button
+                      type="button"
+                      className="category-group-head"
+                      onClick={() => toggleGroup(group.id)}
+                      aria-expanded={open}
+                    >
+                      <span>{group.name}</span>
+                      <span className="category-group-meta">
+                        {chosen ? <span className="pill pill-blue">{chosen}</span> : null}
+                        <span className="muted small">{keys.length}</span>
+                        <Icon name="chevron" size={14} className={`nav-chevron ${open ? 'open' : ''}`} />
+                      </span>
+                    </button>
+                    {open ? (
+                      <div className="chips category-group-body">
+                        <button
+                          type="button"
+                          className={`chip ${allOn ? 'active' : ''}`}
+                          onClick={() => toggleGroupKeys(keys)}
+                        >
+                          {allOn ? 'Clear group' : 'Select all'}
+                        </button>
+                        {group.subcategories.map((sub) => (
+                          <button
+                            type="button"
+                            key={sub.key}
+                            className={`chip ${categories.includes(sub.key) ? 'active' : ''}`}
+                            onClick={() => toggleCategory(sub.key)}
+                          >
+                            {sub.name}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                )
+              })}
+              {visibleGroups.length === 0 ? <p className="small muted">No category matches this text.</p> : null}
             </div>
           </div>
 
           <div className="grid-3">
             <label className="field">
-              <span className="field-label">Custom business category</span>
+              <span className="field-label">Autre catégorie <span className="muted">(free text)</span></span>
               <input
                 className="input"
                 value={customCategory}
                 onChange={(e) => setCustomCategory(e.target.value)}
                 placeholder="e.g. coworking spaces"
               />
-            </label>
-            <label className="field">
-              <span className="field-label">Number of results</span>
-              <select className="input" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
-                {[10, 25, 50, 100, 200].filter((n) => n <= (limits.maxResults || 100)).map((n) => (
-                  <option key={n} value={n}>{n} results</option>
-                ))}
-              </select>
             </label>
             <div className="field">
               <span className="field-label">Advanced filters</span>

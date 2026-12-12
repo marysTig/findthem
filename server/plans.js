@@ -1,18 +1,8 @@
 // Plans, categories and feature gating.
 
-export const CATEGORIES = [
-  { key: 'restaurants', label: 'Restaurants' },
-  { key: 'hotels', label: 'Hotels' },
-  { key: 'dentists', label: 'Dentists' },
-  { key: 'clinics', label: 'Clinics' },
-  { key: 'real_estate', label: 'Real estate agencies' },
-  { key: 'car_dealerships', label: 'Car dealerships' },
-  { key: 'construction', label: 'Construction companies' },
-  { key: 'beauty_salons', label: 'Beauty salons' },
-  { key: 'gyms', label: 'Gyms' },
-  { key: 'retail', label: 'Retail stores' },
-  { key: 'marketing', label: 'Marketing agencies' },
-]
+import { ALL_SUBCATEGORIES, categoryLabel as labelOfCategory } from '../shared/categories.js'
+
+export const CATEGORIES = ALL_SUBCATEGORIES.map((sub) => ({ key: sub.key, label: sub.name }))
 
 export const PLAN_LIST = [
   {
@@ -64,7 +54,7 @@ export function can(user, feature) {
 }
 
 export function categoryLabel(key) {
-  return CATEGORIES.find((c) => c.key === key)?.label || key || 'Custom'
+  return labelOfCategory(key)
 }
 
 // Payment is only ever "enabled" when a real provider is configured.

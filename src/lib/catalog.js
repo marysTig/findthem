@@ -1,23 +1,13 @@
 // Categories, plans and feature gating shared by the renderer.
 
+import { ALL_SUBCATEGORIES, categoryLabel as labelOfCategory } from '../../shared/categories.js'
+
 /** Credits given to a new account: enough for two live leads. */
 export const SIGNUP_CREDITS = 10
 /** Credits charged for one live lead record. */
 export const CREDITS_PER_LEAD = 5
 
-export const CATEGORIES = [
-  { key: 'restaurants', label: 'Restaurants' },
-  { key: 'hotels', label: 'Hotels' },
-  { key: 'dentists', label: 'Dentists' },
-  { key: 'clinics', label: 'Clinics' },
-  { key: 'real_estate', label: 'Real estate agencies' },
-  { key: 'car_dealerships', label: 'Car dealerships' },
-  { key: 'construction', label: 'Construction companies' },
-  { key: 'beauty_salons', label: 'Beauty salons' },
-  { key: 'gyms', label: 'Gyms' },
-  { key: 'retail', label: 'Retail stores' },
-  { key: 'marketing', label: 'Marketing agencies' },
-]
+export const CATEGORIES = ALL_SUBCATEGORIES.map((sub) => ({ key: sub.key, label: sub.name }))
 
 export const PLAN_LIST = [
   {
@@ -54,7 +44,7 @@ export const PLAN_LIST = [
 
 export const PLANS = Object.fromEntries(PLAN_LIST.map((p) => [p.id, p]))
 
-export const categoryLabel = (key) => CATEGORIES.find((c) => c.key === key)?.label || key || 'Custom'
+export const categoryLabel = (key) => labelOfCategory(key)
 
 export const limitsOf = (planId) => (PLANS[planId] || PLANS.starter).limits
 

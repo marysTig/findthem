@@ -158,7 +158,7 @@ async function createSearch(user, body) {
     country: str(body.country, 100),
     region: str(body.region, 100),
     cities: arrayOf(body.cities).slice(0, 10),
-    categories: arrayOf(body.categories).slice(0, 8),
+    categories: arrayOf(body.categories).slice(0, 30),
     keyword: str(body.keyword, 100),
     customCategory: str(body.customCategory, 100),
     limit: Math.min(Math.max(Number(body.limit) || 25, 1), 500),
@@ -279,6 +279,21 @@ async function createSearch(user, body) {
     if (links.length) {
       const { error: linkError } = await supabase.from('search_businesses').upsert(links, { onConflict: 'search_id,business_id' })
       if (linkError) throw new ApiError(linkError.message, 500)
+
+      // Every lead found by a search goes to "My leads" automatically.
+      // ignoreDuplicates keeps an existing status (contacted, converted, ...).
+      const stamp = new Date().toISOString()
+      const savedRows = links.map((link) => ({
+        user_id: user.id,
+        business_id: link.business_id,
+        status: 'new',
+        created_at: stamp,
+        updated_at: stamp,
+      }))
+      const { error: saveError } = await supabase
+        .from('saved_leads')
+        .upsert(savedRows, { onConflict: 'user_id,business_id', ignoreDuplicates: true })
+      if (saveError) throw new ApiError(saveError.message, 500)
     }
   }
 

@@ -137,6 +137,12 @@ export function ingestSearch({ user, ctx, result }) {
       businessId,
       score,
     ])
+    // Every lead found by a search goes to "My leads" automatically.
+    // IGNORE keeps the status the user already set on that lead.
+    run(
+      'INSERT OR IGNORE INTO saved_leads (user_id, business_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      [user.id, businessId, 'new', now(), now()],
+    )
   }
 
   if (creditsSpent > 0) {

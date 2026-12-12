@@ -291,7 +291,7 @@ async function createSearch(req) {
   const country = str(body.country, { max: 100 })
   const region = str(body.region, { max: 100 })
   const cities = arrays(body.cities, 10)
-  const categories = arrays(body.categories, 8).filter((c) => CATEGORIES.some((x) => x.key === c))
+  const categories = arrays(body.categories, 30).filter((c) => CATEGORIES.some((x) => x.key === c))
   const keyword = str(body.keyword, { max: 100 })
   const customCategory = str(body.customCategory, { max: 100 })
   const filters = parseFilters(body.filters)
