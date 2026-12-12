@@ -253,17 +253,16 @@ export default function Profile() {
             )}
           </Card>
 
-          <Card>
-            <CardHeader title="App version" subtitle="Keep the desktop app up to date." />
-            <p className="small">Installed: v{appVersion || '1.0.0'}</p>
-            {update?.available ? (
-              <button className="btn btn-primary" onClick={runUpdate} disabled={updating}>
+          {/* Hidden while the app is up to date: only a real new version shows it. */}
+          {update?.available ? (
+            <Card className="update-card">
+              <CardHeader title="New version" subtitle={`You have v${update.current}.`} />
+              <button className="btn btn-update" onClick={runUpdate} disabled={updating}>
+                <span className="update-dot" aria-hidden="true" />
                 {updating ? 'Downloading update…' : `Update to v${update.latest}`}
               </button>
-            ) : (
-              <span className="small muted">You have the latest version.</span>
-            )}
-          </Card>
+            </Card>
+          ) : null}
 
           <Card>
             <CardHeader title="Session" subtitle="Sign out of this browser." />

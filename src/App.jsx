@@ -232,11 +232,12 @@ function AppLayout() {
         ) : null}
 
         {update?.available ? (
-          <div className="sidebar-card">
+          <div className="sidebar-card update-card">
             <span className="eyebrow light">Update available</span>
             <strong>v{update.latest}</strong>
             <p className="small">You have v{update.current}.</p>
-            <button className="btn btn-light btn-sm" onClick={startUpdate} disabled={updating !== null}>
+            <button className="btn btn-update btn-sm" onClick={startUpdate} disabled={updating !== null}>
+              <span className="update-dot" aria-hidden="true" />
               {updating === null ? `Update to v${update.latest}` : `Updating… ${updating}%`}
             </button>
           </div>
