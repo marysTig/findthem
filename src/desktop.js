@@ -6,7 +6,10 @@ const bridge = typeof window !== 'undefined' ? window.findthem : undefined
 
 export const isDesktop = Boolean(bridge)
 export const platform = bridge?.platform || 'web'
-export const appVersion = bridge?.appVersion || ''
+// The Electron shell reports the installed version (preload exposes it as
+// `version`). In the browser we use the version baked in at build time, so the
+// label is never a hardcoded fallback.
+export const appVersion = bridge?.appVersion || bridge?.version || __APP_VERSION__
 export const desktopApiBase = bridge?.apiBaseUrl || ''
 
 let apiBase = bridge?.apiBaseUrl || ''

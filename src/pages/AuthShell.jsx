@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 import { Icon } from '../components.jsx'
 import logo from '../logo.png'
 
-const DEFAULT_INSTALLER = '/downloads/AGENT FOX-Setup-1.0.0.exe'
+// Built from package.json, never hand-edited. It is replaced at runtime by the
+// URL in /downloads/version.json, so the link always names the current release.
+const DEFAULT_INSTALLER = `/downloads/AGENT FOX-Setup-${__APP_VERSION__}.exe`
 
 export default function AuthShell({ title, subtitle, children, footer }) {
   // The published version file names the current installer, so this link never

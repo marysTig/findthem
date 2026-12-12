@@ -23,6 +23,81 @@ const STATUS_OPTIONS = ['trial', 'active', 'cancelled', 'suspended']
 const statusTone = (status) =>
   ({ active: 'green', trial: 'amber', suspended: 'red', cancelled: 'gray' }[status] || 'gray')
 
+const SECTION_TREE = [
+  {
+    key: 'affiliate',
+    label: 'Affiliate marketing',
+    icon: 'spark',
+    note: 'Produit, formation et paiements.',
+    children: [
+      { key: 'produit', label: 'Produit', note: 'Offres et fiches produit.' },
+      { key: 'formation', label: 'Formation affiliate', note: 'Cours et parcours affiliate.' },
+      { key: 'paiements', label: 'Commande et paiements', note: 'Commandes et suivi des paiements.' },
+    ],
+  },
+  {
+    key: 'gros',
+    label: 'Marché du gros',
+    icon: 'building',
+    note: 'Fournisseurs et marchés de gros.',
+    children: [
+      { key: 'marche-dz', label: 'Marché algérien', note: 'Fournisseurs et prix en Algérie.' },
+      { key: 'marche-autre', label: 'Autre marché', note: 'Import et autres marchés.' },
+    ],
+  },
+]
+
+function SectionTree({ open, onToggle, active, onPick }) {
+  return (
+    <div className="section-tree">
+      {SECTION_TREE.map((group) => {
+        const isOpen = open[group.key] ?? true
+        return (
+          <div key={group.key} className="tree-group">
+            <button
+              type="button"
+              className="tree-head"
+              onClick={() => onToggle(group.key)}
+              aria-expanded={isOpen}
+            >
+              <Icon name={group.icon} size={16} />
+              <span className="tree-head-text">
+                <strong>{group.label}</strong>
+                <small className="muted">{group.note}</small>
+              </span>
+              <span className="pill pill-gray">{group.children.length}</span>
+              <Icon name="chevron" size={14} className={`nav-chevron ${isOpen ? 'open' : ''}`} />
+            </button>
+            {isOpen ? (
+              <ul className="tree-children">
+                {group.children.map((child) => {
+                  const selected = active === `${group.key}/${child.key}`
+                  return (
+                    <li key={child.key}>
+                      <button
+                        type="button"
+                        className={`tree-leaf ${selected ? 'active' : ''}`}
+                        onClick={() => onPick(group, child)}
+                      >
+                        <span className="tree-branch" aria-hidden="true" />
+                        <span className="tree-leaf-text">
+                          <strong>{child.label}</strong>
+                          <small className="muted">{child.note}</small>
+                        </span>
+                        <span className="pill pill-amber">À venir</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : null}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function Stat({ icon, tone, label, value, note }) {
   return (
     <Card className="stat">
@@ -41,6 +116,8 @@ export default function Admin() {
   const toast = useToast()
 
   const [tab, setTab] = useState('overview')
+  const [openSections, setOpenSections] = useState({ affiliate: true, gros: true })
+  const [section, setSection] = useState(null)
   const [overview, setOverview] = useState(null)
   const [users, setUsers] = useState(null)
   const [searches, setSearches] = useState(null)
@@ -187,6 +264,33 @@ export default function Admin() {
           </button>
         ))}
       </div>
+
+      <Card>
+        <CardHeader
+          title="Hiérarchie des sections"
+          subtitle="Affiliate marketing et Marché du gros, avec leurs sous-sections."
+          actions={
+            <span className="pill pill-amber"><Icon name="list" size={13} /> {SECTION_TREE.length} groupes</span>
+          }
+        />
+        <SectionTree
+          open={openSections}
+          onToggle={(key) => setOpenSections((prev) => ({ ...prev, [key]: !(prev[key] ?? true) }))}
+          active={section ? `${section.group.key}/${section.child.key}` : null}
+          onPick={(group, child) => setSection({ group, child })}
+        />
+        {section ? (
+          <div className="tree-detail">
+            <span className="tree-path">
+              <Icon name="chevron" size={12} />
+              {section.group.label} <span className="muted">/</span> {section.child.label}
+            </span>
+            <p className="small muted mt-12">
+              {section.child.note} Cette sous-section n'est pas encore ouverte pour les comptes.
+            </p>
+          </div>
+        ) : null}
+      </Card>
 
       {error ? <div className="alert alert-error">{error}</div> : null}
 

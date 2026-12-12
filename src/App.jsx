@@ -255,7 +255,7 @@ function AppLayout() {
             <Icon name="logout" size={18} />
             <span>Log out</span>
           </button>
-          <p className="sidebar-version">AGENT FOX AI v{appVersion || '1.0.0'}</p>
+          <p className="sidebar-version">AGENT FOX AI v{appVersion}</p>
         </div>
       </aside>
 
