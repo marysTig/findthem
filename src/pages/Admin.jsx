@@ -229,7 +229,7 @@ export default function Admin() {
   const stats = overview?.stats || {}
 
   return (
-    <div className="page stack gap-20">
+    <div className="page stack gap-20 admin-console">
       <header className="page-head">
         <div>
           <span className="eyebrow">Administration</span>

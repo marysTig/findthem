@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { api, numberFmt } from '../../api.js'
-import { buildProductRows, errorsCsv, downloadText } from '../../lib/affiliateCsv.js'
+import { numberFmt } from '../../api.js'
+import { buildProductRows, errorsCsv, downloadText, importProductRows, IMPORT_BATCH } from '../../lib/affiliateCsv.js'
 import { Card, CardHeader, EmptyState, Icon, useToast } from '../../components.jsx'
 
-const BATCH = 500
+const BATCH = IMPORT_BATCH
 
 export default function AffiliateImport({ onImported }) {
   const toast = useToast()
@@ -43,19 +43,8 @@ export default function AffiliateImport({ onImported }) {
     setBusy(true)
     setServerErrors([])
     setProgress({ done: 0, total: parsed.rows.length })
-    let created = 0
-    let updated = 0
-    const skipped = []
     try {
-      for (let i = 0; i < parsed.rows.length; i += BATCH) {
-        const slice = parsed.rows.slice(i, i + BATCH)
-        // eslint-disable-next-line no-await-in-loop
-        const res = await api('/api/admin/affiliate/products/import', { method: 'POST', body: { rows: slice } })
-        created += Number(res.created || 0)
-        updated += Number(res.updated || 0)
-        for (const s of res.skipped || []) skipped.push({ line: '', sawa9ly_id: s.sawa9ly_id, name: s.name, reason: s.reason })
-        setProgress({ done: Math.min(i + slice.length, parsed.rows.length), total: parsed.rows.length })
-      }
+      const { created, updated, skipped } = await importProductRows(parsed.rows, (done, total) => setProgress({ done, total }))
       setResult({ created, updated })
       setServerErrors(skipped)
       toast.push(`Import terminé : ${numberFmt(created)} créé(s), ${numberFmt(updated)} mis à jour.`, 'success')

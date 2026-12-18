@@ -1,3 +1,29 @@
+import { api } from '../api.js'
+
+/** Taille d'un lot envoyé à l'API d'import. */
+export const IMPORT_BATCH = 500
+
+/**
+ * Envoie les lignes produits à l'API par lots. Renvoie le bilan
+ * (créés, mis à jour, lignes refusées). `onProgress(done, total)` est appelé
+ * après chaque lot.
+ */
+export async function importProductRows(rows, onProgress) {
+  let created = 0
+  let updated = 0
+  const skipped = []
+  for (let i = 0; i < rows.length; i += IMPORT_BATCH) {
+    const slice = rows.slice(i, i + IMPORT_BATCH)
+    // eslint-disable-next-line no-await-in-loop
+    const res = await api('/api/admin/affiliate/products/import', { method: 'POST', body: { rows: slice } })
+    created += Number(res.created || 0)
+    updated += Number(res.updated || 0)
+    for (const s of res.skipped || []) skipped.push({ line: '', sawa9ly_id: s.sawa9ly_id, name: s.name, reason: s.reason })
+    onProgress?.(Math.min(i + slice.length, rows.length), rows.length)
+  }
+  return { created, updated, skipped }
+}
+
 /**
  * Lecture d'un fichier CSV produits (UTF-8, virgule, caractères arabes).
  *

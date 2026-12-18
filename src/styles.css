@@ -1220,3 +1220,16 @@ select.input option { background: #0f0f13; color: #f5f5f7; }
   .product-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
   .product-hero { max-height: 260px; }
 }
+
+/* ─── admin console: neutral buttons (no orange effects) ─────────────────── */
+.admin-console .btn-primary {
+  background: #f5f5f7;
+  color: #0b0b0e;
+  box-shadow: none;
+}
+.admin-console .btn-primary:hover:not(:disabled) { background: #e2e2e8; }
+.admin-console .tree-leaf.active {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  box-shadow: none;
+}
