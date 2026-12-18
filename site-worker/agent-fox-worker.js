@@ -233,13 +233,25 @@ async function handlePlaces(request, env, url) {
 }
 
 async function serveAsset(request, env, url) {
+  const pathname = url.pathname
+  const last = pathname.split('/').pop() || ''
+  const hasExtension = /\.[a-z0-9]+$/i.test(last)
+
+  // App routes (e.g. /app/affiliate) have no file on disk. Asking ASSETS for
+  // them first makes Cloudflare answer a 307 redirect to /app/, which drops
+  // the route. Serve the app shell directly for extension-less app paths.
+  // Note: fetching '/app/index.html' is itself answered with a 307 to '/app/',
+  // so the shell must be requested by its directory URL '/app/'.
+  const isAppPath =
+    pathname === '/app' || pathname.startsWith('/app/') || APP_ROUTES.has(pathname)
+  if (isAppPath && !hasExtension) {
+    return env.ASSETS.fetch(new Request(new URL('/app/', url), request))
+  }
+
   const response = await env.ASSETS.fetch(request)
   if (response.status !== 404) return response
 
-  const pathname = url.pathname
-  const fallback = pathname === '/app' || pathname.startsWith('/app/') || APP_ROUTES.has(pathname)
-    ? '/app/index.html'
-    : '/index.html'
+  const fallback = isAppPath ? '/app/' : '/'
   return env.ASSETS.fetch(new Request(new URL(fallback, url), request))
 }
 

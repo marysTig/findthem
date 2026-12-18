@@ -13,5 +13,8 @@ site-dist/
 
 # local upload token for R2 installer uploads
 .upload-token
+
+# Supabase access token used by scripts/run-affiliate-sql.mjs
+.supabase-token
 dist-web/
 web-dist/

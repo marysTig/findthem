@@ -873,8 +873,35 @@ export async function api(path, { method = 'GET', body } = {}) {
     return { ok: true }
   }
 
+  if (rest[0] === 'affiliate') {
+    if (rest[1] === 'catalog') return affiliateCatalog(params)
+    if (rest[1] === 'products' && rest[2]) return affiliateProduct(rest[2])
+    if (rest[1] === 'geo') return affiliateGeo(params)
+    if (rest[1] === 'orders' && !rest[2] && method === 'POST') return affiliateCreateOrder(payload)
+    if (rest[1] === 'orders' && !rest[2]) return affiliateOrders(user, params)
+    if (rest[1] === 'orders' && rest[3] === 'cancel' && method === 'POST') return affiliateCancelOrder(rest[2])
+    if (rest[1] === 'orders' && rest[2] && method === 'GET') return affiliateOrderDetail(rest[2])
+    throw new ApiError(`Unknown affiliate endpoint: ${method} ${pathname}`, 404)
+  }
+
   if (rest[0] === 'admin') {
     adminOnly(user)
+
+    if (rest[1] === 'affiliate' && rest[2] === 'overview') return adminAffiliateOverview()
+    if (rest[1] === 'affiliate' && rest[2] === 'products' && !rest[3]) return adminAffiliateProducts(params)
+    if (rest[1] === 'affiliate' && rest[2] === 'products' && rest[3] === 'import' && method === 'POST') {
+      return adminAffiliateImport(payload.rows)
+    }
+    if (rest[1] === 'affiliate' && rest[2] === 'products' && rest[3] === 'active' && method === 'POST') {
+      return adminAffiliateSetActive(payload)
+    }
+    if (rest[1] === 'affiliate' && rest[2] === 'rates' && method === 'POST') return adminAffiliateSetRates(payload.rows)
+    if (rest[1] === 'affiliate' && rest[2] === 'rates') return wilayaRates()
+    if (rest[1] === 'affiliate' && rest[2] === 'orders' && !rest[3]) return affiliateOrders(user, params, true)
+    if (rest[1] === 'affiliate' && rest[2] === 'orders' && rest[4] === 'status' && method === 'POST') {
+      return adminAffiliateSetStatus(rest[3], payload)
+    }
+    if (rest[1] === 'affiliate' && rest[2] === 'summary') return adminAffiliateSummary()
 
     if (rest[1] === 'overview') return adminOverview()
     if (rest[1] === 'users' && !rest[2]) return adminUsers(params)
@@ -1062,6 +1089,389 @@ async function verifyWebsite(user, businessId) {
   return { checked: true, status, httpStatus: null, message, lead: leadFrom(updated) }
 }
 
+// ─── affiliate marketing ────────────────────────────────────────────────────
+
+// Messages lisibles pour les erreurs levées par les fonctions SQL.
+const AFFILIATE_ERRORS = {
+  NOT_AUTHENTICATED: 'Session expirée, reconnectez-vous.',
+  INVALID_QUANTITY: 'La quantité doit être comprise entre 1 et 999.',
+  CUSTOMER_NAME_REQUIRED: 'Le nom du client est obligatoire.',
+  INVALID_PHONE: 'Téléphone invalide : 05/06/07 + 8 chiffres, ou +213 suivi du numéro.',
+  ADDRESS_REQUIRED: 'Une adresse est obligatoire pour une livraison à domicile.',
+  INVALID_DELIVERY_TYPE: 'Type de livraison invalide.',
+  PRODUCT_NOT_FOUND: 'Produit introuvable.',
+  PRODUCT_INACTIVE: "Ce produit n'est plus disponible.",
+  SELL_PRICE_TOO_LOW: 'Le prix de vente doit être au moins égal au prix de base.',
+  INVALID_WILAYA: 'Wilaya invalide.',
+  INVALID_COMMUNE: 'Commune invalide pour cette wilaya.',
+  DELIVERY_UNAVAILABLE: 'Livraison non disponible pour ce type dans cette wilaya.',
+  ORDER_NOT_FOUND: 'Commande introuvable.',
+  ORDER_NOT_CANCELLABLE: 'Seule une commande « nouvelle » peut être annulée.',
+  NOT_ADMIN: "Action réservée à l'administrateur.",
+  INVALID_STATUS: 'Statut invalide.',
+  NOTHING_SELECTED: 'Sélectionnez au moins un produit.',
+  TOO_MANY_ROWS: 'Trop de lignes en une seule fois.',
+  INVALID_ROWS: 'Données invalides.',
+  INVALID_PRICE: 'Prix invalide.',
+}
+
+function rpcError(error) {
+  const message = String(error?.message || '')
+  const key = Object.keys(AFFILIATE_ERRORS).find((k) => message.includes(k))
+  if (key) return new ApiError(AFFILIATE_ERRORS[key], 400, key)
+  return new ApiError(message || 'Erreur serveur', 500)
+}
+
+const toProduct = (p) => ({
+  id: p.id,
+  sawa9lyId: p.sawa9ly_id,
+  name: p.name,
+  description: p.description,
+  image: p.image,
+  images: Array.isArray(p.images) ? p.images.filter(Boolean) : [],
+  category: p.category,
+  subcategory: p.subcategory,
+  basePrice: Number(p.base_price || 0),
+  isActive: p.is_active,
+  createdAt: p.created_at,
+  updatedAt: p.updated_at,
+})
+
+const toOrder = (o, wilayaName, communeName) => ({
+  id: o.id,
+  number: o.order_number,
+  productId: o.product_id,
+  productName: o.product_name,
+  quantity: o.quantity,
+  basePrice: Number(o.base_price || 0),
+  sellPrice: Number(o.sell_price || 0),
+  deliveryType: o.delivery_type,
+  deliveryFee: Number(o.delivery_fee || 0),
+  total: Number(o.total || 0),
+  commission: Number(o.commission || 0),
+  commissionStatus: o.commission_status,
+  customerName: o.customer_name,
+  customerPhone: o.customer_phone,
+  wilayaCode: o.wilaya_code,
+  wilayaName: wilayaName || null,
+  communeId: o.commune_id,
+  communeName: communeName || null,
+  address: o.address,
+  note: o.note,
+  status: o.status,
+  createdAt: o.created_at,
+  updatedAt: o.updated_at,
+  affiliateId: o.affiliate_id,
+})
+
+async function affiliateCatalog(params) {
+  const q = cleanSearch(str(params.get('q'), 80))
+  const category = str(params.get('category'), 120)
+  const page = Math.max(Number(params.get('page')) || 1, 1)
+  const perPage = Math.min(Math.max(Number(params.get('perPage')) || 24, 6), 60)
+
+  let query = supabase
+    .from('affiliate_products')
+    .select('id, sawa9ly_id, name, description, image, images, category, subcategory, base_price, is_active', { count: 'exact' })
+    .eq('is_active', true)
+    .order('name', { ascending: true })
+    .range((page - 1) * perPage, page * perPage - 1)
+  if (q) query = query.or(`name.ilike.%${q}%,category.ilike.%${q}%,subcategory.ilike.%${q}%`)
+  if (category) query = query.eq('category', category)
+
+  const { data, error, count } = await query
+  if (error) throw new ApiError(error.message, 500)
+
+  let categories = []
+  if (!category) {
+    const { data: rows } = await supabase
+      .from('affiliate_products')
+      .select('category')
+      .eq('is_active', true)
+      .not('category', 'is', null)
+      .limit(2000)
+    categories = [...new Set((rows || []).map((r) => r.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'))
+  }
+
+  return {
+    rows: (data || []).map(toProduct),
+    total: count || 0,
+    page,
+    perPage,
+    pages: Math.max(1, Math.ceil((count || 0) / perPage)),
+    categories,
+  }
+}
+
+async function affiliateProduct(id) {
+  const { data, error } = await supabase.from('affiliate_products').select('*').eq('id', Number(id)).maybeSingle()
+  if (error) throw new ApiError(error.message, 500)
+  if (!data) throw new ApiError('Produit introuvable.', 404)
+  return { product: toProduct(data) }
+}
+
+/** Wilayas + tarifs Bureau / Porte. Un prix nul = livraison indisponible. */
+async function wilayaRates() {
+  const [{ data: wilayas, error: wError }, { data: rates, error: rError }] = await Promise.all([
+    supabase.from('wilayas').select('code, name, name_ar').order('code'),
+    supabase.from('delivery_rates').select('wilaya_code, price_office, price_home, updated_at'),
+  ])
+  if (wError) throw new ApiError(wError.message, 500)
+  if (rError) throw new ApiError(rError.message, 500)
+  const rateMap = new Map((rates || []).map((r) => [r.wilaya_code, r]))
+  const rows = (wilayas || []).map((w) => {
+    const rate = rateMap.get(w.code)
+    return {
+      code: w.code,
+      name: w.name,
+      nameAr: w.name_ar,
+      priceOffice: rate?.price_office == null ? null : Number(rate.price_office),
+      priceHome: rate?.price_home == null ? null : Number(rate.price_home),
+      available: rate?.price_office != null || rate?.price_home != null,
+      updatedAt: rate?.updated_at || null,
+    }
+  })
+  return { rows, configured: rows.filter((r) => r.available).length }
+}
+
+async function affiliateGeo(params) {
+  const base = await wilayaRates()
+  const wilaya = Number(params.get('wilaya')) || 0
+  let communes = []
+  if (wilaya) {
+    const { data, error } = await supabase
+      .from('communes')
+      .select('id, name, name_ar')
+      .eq('wilaya_code', wilaya)
+      .order('name')
+    if (error) throw new ApiError(error.message, 500)
+    communes = (data || []).map((c) => ({ id: c.id, name: c.name, nameAr: c.name_ar }))
+  }
+  return { wilayas: base.rows, communes, configured: base.configured }
+}
+
+async function orderNames(rows) {
+  const codes = [...new Set(rows.map((r) => r.wilaya_code).filter(Boolean))]
+  const ids = [...new Set(rows.map((r) => r.commune_id).filter(Boolean))]
+  const wilayaMap = new Map()
+  const communeMap = new Map()
+  if (codes.length) {
+    const { data } = await supabase.from('wilayas').select('code, name').in('code', codes)
+    for (const w of data || []) wilayaMap.set(w.code, w.name)
+  }
+  if (ids.length) {
+    const { data } = await supabase.from('communes').select('id, name').in('id', ids)
+    for (const c of data || []) communeMap.set(c.id, c.name)
+  }
+  return rows.map((o) => toOrder(o, wilayaMap.get(o.wilaya_code), communeMap.get(o.commune_id)))
+}
+
+async function affiliateOrders(user, params, admin = false) {
+  const status = str(params.get('status'), 20)
+  const q = cleanSearch(str(params.get('q'), 80))
+  const page = Math.max(Number(params.get('page')) || 1, 1)
+  const perPage = Math.min(Math.max(Number(params.get('perPage')) || 25, 5), 100)
+
+  let query = supabase
+    .from('affiliate_orders')
+    .select('*', { count: 'exact' })
+    .order('created_at', { ascending: false })
+    .range((page - 1) * perPage, page * perPage - 1)
+  let statusQuery = supabase.from('affiliate_orders').select('status')
+  if (!admin) {
+    query = query.eq('affiliate_id', user.id)
+    statusQuery = statusQuery.eq('affiliate_id', user.id)
+  }
+  if (status) query = query.eq('status', status)
+  if (q) {
+    query = query.or(
+      `order_number.ilike.%${q}%,customer_name.ilike.%${q}%,customer_phone.ilike.%${q}%,product_name.ilike.%${q}%`,
+    )
+  }
+
+  const [{ data, error, count }, { data: statusRows }] = await Promise.all([query, statusQuery.limit(5000)])
+  if (error) throw new ApiError(error.message, 500)
+
+  const rows = await orderNames(data || [])
+  const counts = { new: 0, confirmed: 0, shipped: 0, delivered: 0, cancelled: 0, returned: 0 }
+  for (const r of statusRows || []) counts[r.status] = (counts[r.status] || 0) + 1
+
+  let affiliates = null
+  if (admin) {
+    const map = await usersById(rows.map((r) => r.affiliateId))
+    affiliates = rows.map((r) => map.get(r.affiliateId) || null)
+  }
+
+  return {
+    rows,
+    affiliates,
+    total: count || 0,
+    page,
+    perPage,
+    pages: Math.max(1, Math.ceil((count || 0) / perPage)),
+    counts,
+  }
+}
+
+async function affiliateOrderDetail(id) {
+  const { data, error } = await supabase.from('affiliate_orders').select('*').eq('id', Number(id)).maybeSingle()
+  if (error) throw new ApiError(error.message, 500)
+  if (!data) throw new ApiError('Commande introuvable.', 404)
+  const { data: events } = await supabase
+    .from('affiliate_order_events')
+    .select('id, status, note, changed_by, changed_at')
+    .eq('order_id', data.id)
+    .order('changed_at')
+  const [order] = await orderNames([data])
+  return {
+    order,
+    events: (events || []).map((e) => ({ id: e.id, status: e.status, note: e.note, changedBy: e.changed_by, changedAt: e.changed_at })),
+  }
+}
+
+async function affiliateCreateOrder(payload) {
+  const { data, error } = await supabase.rpc('affiliate_create_order', {
+    p_product_id: Number(payload.productId),
+    p_quantity: Number(payload.quantity),
+    p_sell_price: payload.sellPrice === '' || payload.sellPrice == null ? null : Number(payload.sellPrice),
+    p_customer_name: str(payload.customerName, 120),
+    p_customer_phone: str(payload.customerPhone, 30),
+    p_wilaya_code: Number(payload.wilayaCode),
+    p_commune_id: payload.communeId ? Number(payload.communeId) : null,
+    p_delivery_type: str(payload.deliveryType, 10),
+    p_address: str(payload.address, 400) || null,
+    p_note: str(payload.note, 1000) || null,
+    p_idempotency: str(payload.idempotency, 60) || null,
+  })
+  if (error) throw rpcError(error)
+  return { order: data }
+}
+
+async function affiliateCancelOrder(id) {
+  const { data, error } = await supabase.rpc('affiliate_cancel_order', { p_order_id: Number(id) })
+  if (error) throw rpcError(error)
+  return { order: data }
+}
+
+async function adminAffiliateOverview() {
+  const [products, orders, rates] = await Promise.all([
+    supabase.from('affiliate_products').select('is_active'),
+    supabase.from('affiliate_orders').select('status, commission, commission_status'),
+    supabase.from('delivery_rates').select('wilaya_code, price_office, price_home'),
+  ])
+  if (products.error) throw new ApiError(products.error.message, 500)
+  if (orders.error) throw new ApiError(orders.error.message, 500)
+
+  const p = products.data || []
+  const o = orders.data || []
+  const statuses = { new: 0, confirmed: 0, shipped: 0, delivered: 0, cancelled: 0, returned: 0 }
+  for (const row of o) statuses[row.status] = (statuses[row.status] || 0) + 1
+
+  const commission = (list, key) =>
+    list.filter((r) => r.commission_status === key).reduce((sum, r) => sum + Number(r.commission || 0), 0)
+
+  return {
+    stats: {
+      products: p.length,
+      productsActive: p.filter((r) => r.is_active).length,
+      productsInactive: p.filter((r) => !r.is_active).length,
+      orders: o.length,
+      statuses,
+      pendingCommission: commission(o, 'pending'),
+      approvedCommission: commission(o, 'approved'),
+      cancelledCommission: commission(o, 'cancelled'),
+      wilayasConfigured: (rates.data || []).filter((r) => r.price_office != null || r.price_home != null).length,
+      wilayasTotal: 69,
+    },
+  }
+}
+
+async function adminAffiliateProducts(params) {
+  const q = cleanSearch(str(params.get('q'), 80))
+  const active = params.get('active')
+  const category = str(params.get('category'), 120)
+  const page = Math.max(Number(params.get('page')) || 1, 1)
+  const perPage = 25
+
+  let query = supabase
+    .from('affiliate_products')
+    .select('*', { count: 'exact' })
+    .order('name', { ascending: true })
+    .range((page - 1) * perPage, page * perPage - 1)
+  if (q) {
+    const ors = [`name.ilike.%${q}%`, `category.ilike.%${q}%`, `subcategory.ilike.%${q}%`]
+    if (/^\d+$/.test(q)) ors.push(`sawa9ly_id.eq.${q}`)
+    query = query.or(ors.join(','))
+  }
+  if (active === '1') query = query.eq('is_active', true)
+  if (active === '0') query = query.eq('is_active', false)
+  if (category) query = query.eq('category', category)
+
+  const { data, error, count } = await query
+  if (error) throw new ApiError(error.message, 500)
+  return {
+    rows: (data || []).map(toProduct),
+    total: count || 0,
+    page,
+    perPage,
+    pages: Math.max(1, Math.ceil((count || 0) / perPage)),
+  }
+}
+
+async function adminAffiliateImport(rows) {
+  const list = arrayOf(rows).slice(0, 500)
+  const { data, error } = await supabase.rpc('affiliate_import_products', { p_rows: list })
+  if (error) throw rpcError(error)
+  return data || { created: 0, updated: 0, skipped: [] }
+}
+
+async function adminAffiliateSetActive(payload) {
+  const ids = arrayOf(payload.ids).map(Number).filter((n) => Number.isFinite(n) && n > 0)
+  if (!ids.length) throw new ApiError('Sélectionnez au moins un produit.', 400)
+  const { data, error } = await supabase.rpc('affiliate_set_products_active', {
+    p_ids: ids.slice(0, 1000),
+    p_active: payload.active !== false,
+  })
+  if (error) throw rpcError(error)
+  return { updated: data || 0 }
+}
+
+async function adminAffiliateSetRates(rows) {
+  const list = arrayOf(rows).slice(0, 200)
+  const { data, error } = await supabase.rpc('affiliate_set_delivery_rates', { p_rows: list })
+  if (error) throw rpcError(error)
+  return { saved: data || 0 }
+}
+
+async function adminAffiliateSetStatus(id, payload) {
+  const status = str(payload.status, 20)
+  const { data, error } = await supabase.rpc('affiliate_set_order_status', {
+    p_order_id: Number(id),
+    p_status: status,
+    p_note: str(payload.note, 500) || null,
+  })
+  if (error) throw rpcError(error)
+  return { order: data }
+}
+
+async function adminAffiliateSummary() {
+  const { data, error } = await supabase.rpc('affiliate_sales_summary')
+  if (error) throw rpcError(error)
+  return {
+    rows: (data || []).map((r) => ({
+      affiliateId: r.affiliate_id,
+      email: r.email,
+      fullName: r.full_name,
+      ordersCount: r.orders_count,
+      pendingCount: r.pending_count,
+      approvedCount: r.approved_count,
+      cancelledCount: r.cancelled_count,
+      pendingAmount: Number(r.pending_amount || 0),
+      approvedAmount: Number(r.approved_amount || 0),
+    })),
+  }
+}
+
 // ─── admin ──────────────────────────────────────────────────────────────────
 
 function adminOnly(user) {
@@ -1201,5 +1611,19 @@ export const fmtDateTime = (iso) => {
 }
 
 export const numberFmt = (n) => Number(n || 0).toLocaleString()
+
+export const fmtDA = (n) =>
+  `${Number(n || 0).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} DA`
+
+export function downloadCsv(filename, headers, rows) {
+  const cell = (value) => {
+    const s = value == null ? '' : String(value)
+    return /[",;\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const body = [headers.map(cell).join(',')]
+  for (const row of rows) body.push(row.map(cell).join(','))
+  const blob = new Blob(['\uFEFF' + body.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' })
+  triggerDownload(blob, filename)
+}
 
 export const providerLabel = (id) => (id ? 'Live data' : '—')

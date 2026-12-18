@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { api, fmtDate, fmtDateTime, numberFmt, providerLabel } from '../api.js'
 import { Card, CardHeader, EmptyState, Icon, Spinner, useToast } from '../components.jsx'
 import { useAuth } from '../auth.js'
+import AffiliateAdmin from './admin/AffiliateAdmin.jsx'
 
 const TABS = [
   { key: 'overview', label: 'Overview', icon: 'dashboard' },
@@ -23,7 +24,15 @@ const STATUS_OPTIONS = ['trial', 'active', 'cancelled', 'suspended']
 const statusTone = (status) =>
   ({ active: 'green', trial: 'amber', suspended: 'red', cancelled: 'gray' }[status] || 'gray')
 
-const SECTION_TREE = [
+// The Admin menu of the cpanel shows these three sections. The section is kept
+// in the URL (?section=...) so the sidebar link and the page stay in sync.
+const SECTIONS = [
+  {
+    key: 'leads',
+    label: 'Leads',
+    icon: 'leads',
+    note: 'Comptes, recherches, catalogue et exports.',
+  },
   {
     key: 'affiliate',
     label: 'Affiliate marketing',
@@ -47,54 +56,28 @@ const SECTION_TREE = [
   },
 ]
 
-function SectionTree({ open, onToggle, active, onPick }) {
+const SECTION_KEYS = SECTIONS.map((s) => s.key)
+
+function SubSectionList({ group, active, onPick }) {
   return (
-    <div className="section-tree">
-      {SECTION_TREE.map((group) => {
-        const isOpen = open[group.key] ?? true
-        return (
-          <div key={group.key} className="tree-group">
-            <button
-              type="button"
-              className="tree-head"
-              onClick={() => onToggle(group.key)}
-              aria-expanded={isOpen}
-            >
-              <Icon name={group.icon} size={16} />
-              <span className="tree-head-text">
-                <strong>{group.label}</strong>
-                <small className="muted">{group.note}</small>
-              </span>
-              <span className="pill pill-gray">{group.children.length}</span>
-              <Icon name="chevron" size={14} className={`nav-chevron ${isOpen ? 'open' : ''}`} />
-            </button>
-            {isOpen ? (
-              <ul className="tree-children">
-                {group.children.map((child) => {
-                  const selected = active === `${group.key}/${child.key}`
-                  return (
-                    <li key={child.key}>
-                      <button
-                        type="button"
-                        className={`tree-leaf ${selected ? 'active' : ''}`}
-                        onClick={() => onPick(group, child)}
-                      >
-                        <span className="tree-branch" aria-hidden="true" />
-                        <span className="tree-leaf-text">
-                          <strong>{child.label}</strong>
-                          <small className="muted">{child.note}</small>
-                        </span>
-                        <span className="pill pill-amber">À venir</span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : null}
-          </div>
-        )
-      })}
-    </div>
+    <ul className="tree-children">
+      {group.children.map((child) => (
+        <li key={child.key}>
+          <button
+            type="button"
+            className={`tree-leaf ${active === child.key ? 'active' : ''}`}
+            onClick={() => onPick(child)}
+          >
+            <span className="tree-branch" aria-hidden="true" />
+            <span className="tree-leaf-text">
+              <strong>{child.label}</strong>
+              <small className="muted">{child.note}</small>
+            </span>
+            <span className="pill pill-amber">À venir</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -115,9 +98,12 @@ export default function Admin() {
   const { session } = useAuth()
   const toast = useToast()
 
+  const [params] = useSearchParams()
+  const requested = params.get('section')
+  const section = SECTION_KEYS.includes(requested) ? requested : 'leads'
+  const group = SECTIONS.find((s) => s.key === section)
+  const [picked, setPicked] = useState(null)
   const [tab, setTab] = useState('overview')
-  const [openSections, setOpenSections] = useState({ affiliate: true, gros: true })
-  const [section, setSection] = useState(null)
   const [overview, setOverview] = useState(null)
   const [users, setUsers] = useState(null)
   const [searches, setSearches] = useState(null)
@@ -247,54 +233,59 @@ export default function Admin() {
       <header className="page-head">
         <div>
           <span className="eyebrow">Administration</span>
-          <h1>Admin console</h1>
-          <p className="muted">Every account, search, lead and export across the product.</p>
+          <h1>{section === 'affiliate' ? 'Affiliate marketing' : 'Admin console'}</h1>
+          <p className="muted">
+            {section === 'affiliate'
+              ? 'Import du catalogue, tarifs de livraison, commandes et commissions.'
+              : 'Every account, search, lead and export across the product.'}
+          </p>
         </div>
         <span className="pill pill-amber"><Icon name="shield" size={14} /> Admin</span>
       </header>
 
-      <div className="row gap-8 wrap">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            className={`btn btn-sm ${tab === t.key ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => setTab(t.key)}
-          >
-            <Icon name={t.icon} size={15} /> {t.label}
-          </button>
-        ))}
-      </div>
-
-      <Card>
-        <CardHeader
-          title="Hiérarchie des sections"
-          subtitle="Affiliate marketing et Marché du gros, avec leurs sous-sections."
-          actions={
-            <span className="pill pill-amber"><Icon name="list" size={13} /> {SECTION_TREE.length} groupes</span>
-          }
-        />
-        <SectionTree
-          open={openSections}
-          onToggle={(key) => setOpenSections((prev) => ({ ...prev, [key]: !(prev[key] ?? true) }))}
-          active={section ? `${section.group.key}/${section.child.key}` : null}
-          onPick={(group, child) => setSection({ group, child })}
-        />
-        {section ? (
-          <div className="tree-detail">
-            <span className="tree-path">
-              <Icon name="chevron" size={12} />
-              {section.group.label} <span className="muted">/</span> {section.child.label}
-            </span>
-            <p className="small muted mt-12">
-              {section.child.note} Cette sous-section n'est pas encore ouverte pour les comptes.
-            </p>
-          </div>
-        ) : null}
-      </Card>
-
       {error ? <div className="alert alert-error">{error}</div> : null}
 
-      {tab === 'overview' ? (
+      {section === 'affiliate' ? (
+        <AffiliateAdmin />
+      ) : null}
+
+      {section === 'leads' ? (
+        <div className="row gap-8 wrap">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              className={`btn btn-sm ${tab === t.key ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setTab(t.key)}
+            >
+              <Icon name={t.icon} size={15} /> {t.label}
+            </button>
+          ))}
+        </div>
+      ) : section === 'affiliate' ? null : (
+        <Card>
+          <CardHeader
+            title={group.label}
+            subtitle={group.note}
+            actions={
+              <span className="pill pill-amber"><Icon name="list" size={13} /> {group.children.length} sous-sections</span>
+            }
+          />
+          <SubSectionList group={group} active={picked?.key ?? null} onPick={setPicked} />
+          {picked ? (
+            <div className="tree-detail">
+              <span className="tree-path">
+                <Icon name="chevron" size={12} />
+                {group.label} <span className="muted">/</span> {picked.label}
+              </span>
+              <p className="small muted mt-12">
+                {picked.note} Cette sous-section n'est pas encore ouverte pour les comptes.
+              </p>
+            </div>
+          ) : null}
+        </Card>
+      )}
+
+      {section === 'leads' && tab === 'overview' ? (
         !overview ? <Spinner label="Loading admin metrics…" /> : (
           <div className="stack gap-20">
             <div className="stat-grid">
@@ -348,7 +339,7 @@ export default function Admin() {
         )
       ) : null}
 
-      {tab === 'users' ? (
+      {section === 'leads' && tab === 'users' ? (
         <div className="stack gap-20">
           <Card>
             <CardHeader
@@ -448,7 +439,7 @@ export default function Admin() {
         </div>
       ) : null}
 
-      {tab === 'searches' ? (
+      {section === 'leads' && tab === 'searches' ? (
         <Card>
           <CardHeader title="All searches" subtitle="Last 200 runs across every account." />
           {!searches ? <Spinner label="Loading searches…" /> : searches.rows.length === 0 ? (
@@ -482,7 +473,7 @@ export default function Admin() {
         </Card>
       ) : null}
 
-      {tab === 'leads' ? (
+      {section === 'leads' && tab === 'leads' ? (
         <Card>
           <CardHeader
             title="Business catalogue"
@@ -540,7 +531,7 @@ export default function Admin() {
         </Card>
       ) : null}
 
-      {tab === 'exports' ? (
+      {section === 'leads' && tab === 'exports' ? (
         <Card>
           <CardHeader title="All exports" subtitle="Files generated by any account." />
           {!exportsData ? <Spinner label="Loading exports…" /> : exportsData.rows.length === 0 ? (

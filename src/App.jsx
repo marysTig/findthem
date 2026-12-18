@@ -18,6 +18,9 @@ import BillingPage from './pages/Billing.jsx'
 import ProfilePage from './pages/Profile.jsx'
 import PricingPage from './pages/Pricing.jsx'
 import AdminPage from './pages/Admin.jsx'
+import AffiliateCatalogPage from './pages/affiliate/Catalog.jsx'
+import AffiliateProductPage from './pages/affiliate/Product.jsx'
+import AffiliateOrdersPage from './pages/affiliate/Orders.jsx'
 import ComingSoonPage from './pages/ComingSoon.jsx'
 
 const NAV = [
@@ -31,11 +34,11 @@ const NAV = [
     ],
   },
   {
-    type: 'group', icon: 'spark', label: 'Affiliate marketing', dev: true, open: true,
+    type: 'group', icon: 'spark', label: 'Affiliate marketing', open: true,
     children: [
-      { to: '/app/coming-soon?title=Produit', label: 'Produit' },
+      { to: '/app/affiliate', label: 'Catalogue produits' },
+      { to: '/app/affiliate/orders', label: 'Mes commandes' },
       { to: '/app/coming-soon?title=Formation+affiliate', label: 'Formation affiliate' },
-      { to: '/app/coming-soon?title=Commande+et+paiements', label: 'Commande et paiements' },
     ],
   },
   {
@@ -50,7 +53,14 @@ const NAV = [
 ]
 
 const ADMIN_NAV = [
-  { to: '/app/admin', icon: 'shield', label: 'Admin' },
+  {
+    type: 'group', icon: 'shield', label: 'Admin', open: true,
+    children: [
+      { to: '/app/admin', label: 'Leads' },
+      { to: '/app/admin?section=affiliate', label: 'Affiliate marketing' },
+      { to: '/app/admin?section=gros', label: 'Marché du gros' },
+    ],
+  },
   { to: '/app/profile', icon: 'profile', label: 'Profile' },
 ]
 const COUNTRY_KEY = 'agentfox.country'
@@ -182,7 +192,13 @@ function AppLayout() {
           <span className="nav-label">{user?.isAdmin ? 'Admin' : 'Workspace'}</span>
           {nav.map((item) => {
             if (item.type === 'group') {
-              const childActive = item.children.some((c) => location.pathname + location.search === c.to || location.pathname === c.to.split('?')[0])
+              // Query links (Admin > section) must match exactly, and plain links only
+              // match when no other child of the group is selected.
+              const href = location.pathname + location.search
+              const activeChild =
+                item.children.find((c) => c.to === href) ||
+                item.children.find((c) => !c.to.includes('?') && c.to === location.pathname)
+              const childActive = Boolean(activeChild)
               const open = openGroups[item.label] ?? (childActive || item.open)
               return (
                 <div key={item.label} className="nav-group">
@@ -203,7 +219,7 @@ function AppLayout() {
                         <NavLink
                           key={child.to}
                           to={child.to}
-                          className={({ isActive }) => `nav-item nav-child ${isActive ? 'active' : ''}`}
+                          className={`nav-item nav-child ${activeChild === child ? 'active' : ''}`}
                         >
                           <span>{child.label}</span>
                         </NavLink>
@@ -401,6 +417,9 @@ export default function App() {
             <Route path="exports" element={<ExportsPage />} />
             <Route path="billing" element={<BillingPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="affiliate" element={<AffiliateCatalogPage />} />
+            <Route path="affiliate/orders" element={<AffiliateOrdersPage />} />
+            <Route path="affiliate/p/:id" element={<AffiliateProductPage />} />
             <Route path="admin" element={<AdminPage />} />
             <Route path="coming-soon" element={<ComingSoonPage />} />
           </Route>
