@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, fmtDate } from '../api.js'
 import { useAuth } from '../auth.js'
 import { Card, CardHeader, Icon, useToast } from '../components.jsx'
-import { isDesktop, appVersion, checkUpdate, installUpdate } from '../desktop.js'
+import { isDesktop, appVersion, checkUpdate, installUpdate, formatUpdateDate } from '../desktop.js'
 import { readGooglePlacesKey, saveGooglePlacesKey } from '../lib/providers.js'
 import { WORLD_COUNTRIES } from '../lib/countries.js'
 import { BANK_TRANSFER, paymentMethodFor } from '../lib/payments.js'
@@ -31,7 +31,9 @@ export default function Profile() {
     if (!update?.url) return
     setUpdating(true)
     const result = await installUpdate(update.url)
-    if (!result?.ok) {
+    if (result?.ok) {
+      setUpdate(null)
+    } else {
       setUpdating(false)
       toast.push(result?.error || 'The update could not start.', 'error')
     }
@@ -259,7 +261,9 @@ export default function Profile() {
               <CardHeader title="New version" subtitle={`You have v${update.current}.`} />
               <button className="btn btn-update" onClick={runUpdate} disabled={updating}>
                 <span className="update-dot" aria-hidden="true" />
-                {updating ? 'Downloading update…' : `Update to v${update.latest}`}
+                {updating
+                  ? 'Downloading update…'
+                  : `Update to v${update.latest}${formatUpdateDate(update.date) ? ` · ${formatUpdateDate(update.date)}` : ''}`}
               </button>
             </Card>
           ) : null}

@@ -1354,15 +1354,18 @@ async function affiliateCancelOrder(id) {
 }
 
 async function adminAffiliateOverview() {
-  const [products, orders, rates] = await Promise.all([
-    supabase.from('affiliate_products').select('is_active'),
+  const [productsTotal, productsActive, orders, rates] = await Promise.all([
+    supabase.from('affiliate_products').select('id', { count: 'exact', head: true }),
+    supabase.from('affiliate_products').select('id', { count: 'exact', head: true }).eq('is_active', true),
     supabase.from('affiliate_orders').select('status, commission, commission_status'),
     supabase.from('delivery_rates').select('wilaya_code, price_office, price_home'),
   ])
-  if (products.error) throw new ApiError(products.error.message, 500)
+  if (productsTotal.error) throw new ApiError(productsTotal.error.message, 500)
+  if (productsActive.error) throw new ApiError(productsActive.error.message, 500)
   if (orders.error) throw new ApiError(orders.error.message, 500)
 
-  const p = products.data || []
+  const pTotal = productsTotal.count || 0
+  const pActive = productsActive.count || 0
   const o = orders.data || []
   const statuses = { new: 0, confirmed: 0, shipped: 0, delivered: 0, cancelled: 0, returned: 0 }
   for (const row of o) statuses[row.status] = (statuses[row.status] || 0) + 1
@@ -1372,9 +1375,9 @@ async function adminAffiliateOverview() {
 
   return {
     stats: {
-      products: p.length,
-      productsActive: p.filter((r) => r.is_active).length,
-      productsInactive: p.filter((r) => !r.is_active).length,
+      products: pTotal,
+      productsActive: pActive,
+      productsInactive: Math.max(0, pTotal - pActive),
       orders: o.length,
       statuses,
       pendingCommission: commission(o, 'pending'),

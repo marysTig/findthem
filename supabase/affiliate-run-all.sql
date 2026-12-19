@@ -323,7 +323,7 @@ begin
     round(v_sell * v_qty + v_fee, 2),
     round((v_sell - v_product.base_price) * v_qty, 2),
     v_name, v_phone, p_wilaya_code, p_commune_id, v_address, v_note,
-    'new', v_key
+    'confirmed', v_key
   )
   on conflict (affiliate_id, idempotency_key) do nothing
   returning * into v_order;
@@ -334,8 +334,8 @@ begin
     return to_jsonb(v_order);
   end if;
 
-  insert into public.affiliate_order_events (order_id, status, changed_by)
-  values (v_order.id, 'new', v_user);
+  insert into public.affiliate_order_events (order_id, status, changed_by, note)
+  values (v_order.id, 'confirmed', v_user, 'Confirmée à la création');
 
   return to_jsonb(v_order);
 end;

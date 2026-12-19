@@ -3,7 +3,7 @@ import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigat
 import { api } from './api.js'
 import { Icon, Spinner, ToastProvider } from './components.jsx'
 import logo from './logo.png'
-import { appVersion, isDesktop, checkUpdate, installUpdate, onUpdateProgress } from './desktop.js'
+import { appVersion, isDesktop, checkUpdate, installUpdate, onUpdateProgress, formatUpdateDate } from './desktop.js'
 import { AuthContext, useAuth } from './auth.js'
 import { supabase } from './supabase.js'
 import LoginPage from './pages/Login.jsx'
@@ -170,7 +170,8 @@ function AppLayout() {
     const off = onUpdateProgress((percent) => setUpdating(percent))
     const result = await installUpdate(update.url)
     off()
-    if (!result?.ok) setUpdating(null)
+    if (result?.ok) setUpdate(null)
+    else setUpdating(null)
   }
 
   useEffect(() => { setNavOpen(false) }, [location.pathname])
@@ -254,7 +255,9 @@ function AppLayout() {
             <p className="small">You have v{update.current}.</p>
             <button className="btn btn-update btn-sm" onClick={startUpdate} disabled={updating !== null}>
               <span className="update-dot" aria-hidden="true" />
-              {updating === null ? `Update to v${update.latest}` : `Updating… ${updating}%`}
+              {updating === null
+                ? `Update to v${update.latest}${formatUpdateDate(update.date) ? ` · ${formatUpdateDate(update.date)}` : ''}`
+                : `Updating… ${updating}%`}
             </button>
           </div>
         ) : null}

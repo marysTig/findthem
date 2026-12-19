@@ -1233,3 +1233,81 @@ select.input option { background: #0f0f13; color: #f5f5f7; }
   color: var(--text);
   box-shadow: none;
 }
+
+/* ─── phone pass: keep every screen usable on a small touch display ──────── */
+img, svg, video { max-width: 100%; }
+input, select, textarea { max-width: 100%; }
+.card, .panel,
+.grid-2 > *, .grid-3 > *, .grid-4 > *, .grid-main > *, .dash-grid > *, .dash-split > *, .stat-grid > * { min-width: 0; }
+.page-head > *, .card-head > * { max-width: 100%; }
+h1, h2, h3, .product-name { overflow-wrap: anywhere; }
+.sidebar { overflow-y: auto; overscroll-behavior: contain; }
+.table-wrap { -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }
+.tabs-bar { -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.tabs-bar::-webkit-scrollbar { display: none; }
+
+@media (max-width: 900px) {
+  .page-head .row, .card-head .row { flex-wrap: wrap; }
+  .topbar { height: 58px; padding: 0 12px; gap: 8px; }
+  .sidebar { width: min(280px, 86vw); padding: 16px 14px 14px; }
+}
+
+@media (max-width: 640px) {
+  html { -webkit-text-size-adjust: 100%; }
+  .content { padding: 12px 12px 40px; }
+  .card { padding: 13px; }
+  .page-head > .row, .page-head > div:last-child { width: 100%; }
+  .page-head > .row .btn, .page-head > div:last-child .btn { flex: 1 1 auto; }
+  .card-head { gap: 10px; }
+  .card-head > .row { width: 100%; }
+  .card-head > .row > .input { flex: 1 1 140px; max-width: none; }
+  /* 16px inputs stop iOS Safari from zooming in on focus */
+  .input, .input-sm, select.input, textarea.input, .topbar-search input, .rp-input input { font-size: 16px; }
+  .btn { max-width: 100%; }
+  .btn-sm { padding: 8px 11px; }
+  .nav-item { padding: 11px 10px; }
+  .tab { padding: 11px 12px; }
+  .chip { padding: 8px 12px; }
+  .table thead th { padding: 8px 10px; font-size: 10.5px; }
+  .table tbody td { padding: 9px 10px; font-size: 12.5px; }
+  .table-leads { min-width: 900px; }
+  .pagination { justify-content: center; padding-top: 12px; gap: 8px; }
+  .pagination .row { flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .result-filters { align-items: stretch; }
+  .result-filters .input { flex: 1 1 100%; max-width: none !important; }
+  .result-filters .mini-field { flex: 1 1 calc(50% - 5px); min-width: 0; }
+  .filter-panel { padding: 11px; }
+  .totals .row { gap: 10px; }
+  .modal-backdrop { padding: 10px; align-items: center; }
+  .modal { max-height: 92vh; border-radius: 14px; }
+  .modal-head, .modal-body, .modal-foot { padding-left: 14px; padding-right: 14px; }
+  .modal-foot { flex-wrap: wrap; }
+  .modal-foot .btn { flex: 1 1 auto; }
+  .drawer-head { padding: 14px; }
+  .drawer-body { padding: 14px 14px 32px; }
+  .toasts { left: 12px; right: 12px; bottom: 12px; }
+  .toast { max-width: none; width: 100%; }
+  .stat-value { font-size: 22px; }
+  .price-lg { font-size: 18px; }
+  .dash-hero { padding: 20px 16px; border-radius: 16px; }
+  .dash-actions .dash-cta { flex: 1 1 auto; justify-content: center; }
+  .dash-panel { padding: 14px 14px 10px; }
+  .dash-quick-item { min-height: 72px; padding: 11px; }
+  .dash-stat { padding: 13px 14px; }
+  .public-page { padding: 18px 14px; }
+  .public-head { gap: 10px; }
+  .auth-main { padding: 24px 14px; }
+  .plan-card { padding: 18px 16px; }
+  .panel-head { flex-wrap: wrap; }
+  .tree-leaf-text strong { font-size: 12.5px; }
+  .segmented { max-width: 100%; overflow-x: auto; }
+}
+
+@media (max-width: 380px) {
+  .content { padding: 10px 10px 36px; }
+  .card { padding: 11px; }
+  .dash-quick { grid-template-columns: 1fr; }
+  .btn { white-space: normal; }
+  .table thead th { padding: 7px 8px; }
+  .table tbody td { padding: 8px; }
+}

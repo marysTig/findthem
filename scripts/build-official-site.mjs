@@ -41,10 +41,11 @@ for (const route of ['login', 'signup', 'forgot', 'reset', 'pricing']) {
 // The version comes from package.json, so an update is a version bump plus a build.
 const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 const installer = `AGENT FOX-Setup-${version}.exe`
+const date = new Date().toISOString().slice(0, 10)
 mkdirSync(join(OUT, 'downloads'), { recursive: true })
 writeFileSync(
   join(OUT, 'downloads', 'version.json'),
-  `${JSON.stringify({ version, file: installer, url: `/downloads/${installer}` }, null, 2)}\n`,
+  `${JSON.stringify({ version, date, file: installer, url: `/downloads/${installer}` }, null, 2)}\n`,
 )
 console.log(`Version file: ${version} → /downloads/${installer}`)
 

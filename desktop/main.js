@@ -251,7 +251,8 @@ ipcMain.handle('findthem:update-check', async () => {
     const path = String(manifest.url || manifest.file || '')
     if (!latest || !path) throw new Error('version file is incomplete')
     const url = path.startsWith('http') ? path : `${OFFICIAL_ORIGIN}${path.startsWith('/') ? '' : '/'}${path}`
-    return { current, latest, available: compareVersions(latest, current) > 0, url }
+    const date = typeof manifest.date === 'string' ? manifest.date : ''
+    return { current, latest, date, available: compareVersions(latest, current) > 0, url }
   } catch (err) {
     return { current, latest: current, available: false, error: String(err?.message || err) }
   }

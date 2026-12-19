@@ -63,6 +63,14 @@ export function installUpdate(url) {
   return bridge?.updateInstall ? bridge.updateInstall(url) : Promise.resolve({ ok: false, error: 'Needs the desktop app' })
 }
 
+/** Formats the release date (YYYY-MM-DD) for the update button. */
+export function formatUpdateDate(date) {
+  if (!date) return ''
+  const parsed = new Date(`${date}T00:00:00`)
+  if (Number.isNaN(parsed.getTime())) return ''
+  return parsed.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
 export function onUpdateProgress(callback) {
   return bridge?.onUpdateProgress ? bridge.onUpdateProgress(callback) : () => {}
 }

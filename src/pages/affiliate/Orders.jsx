@@ -162,8 +162,8 @@ export default function AffiliateOrders() {
           <span className="eyebrow">Affiliate marketing</span>
           <h1>Mes commandes</h1>
           <p className="muted">
-            Suivez chaque commande et sa commission. Une commande « nouvelle » peut être annulée ;
-            après confirmation, seul l'admin peut changer le statut.
+            Suivez chaque commande et sa commission. Une commande est confirmée dès sa création ;
+            seul l'admin peut ensuite changer son statut.
           </p>
         </div>
         <div className="row gap-8">
