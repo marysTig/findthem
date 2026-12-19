@@ -22,6 +22,7 @@ import AffiliateCatalogPage from './pages/affiliate/Catalog.jsx'
 import AffiliateProductPage from './pages/affiliate/Product.jsx'
 import AffiliateOrdersPage from './pages/affiliate/Orders.jsx'
 import ComingSoonPage from './pages/ComingSoon.jsx'
+import MarcheDzPage from './pages/MarcheDz.jsx'
 
 const NAV = [
   { to: '/app', icon: 'dashboard', label: 'Dashboard', end: true },
@@ -42,10 +43,9 @@ const NAV = [
     ],
   },
   {
-    type: 'group', icon: 'building', label: 'Marché du gros', dev: true,
+    type: 'group', icon: 'building', label: 'Marché du gros',
     children: [
-      { to: '/app/coming-soon?title=Marché+algérien', label: 'Marché algérien' },
-      { to: '/app/coming-soon?title=Autre+marché', label: 'Autre marché' },
+      { to: '/app/marche-dz', label: 'Marché algérien' },
     ],
   },
   { to: '/app/billing', icon: 'billing', label: 'Billing' },
@@ -423,6 +423,7 @@ export default function App() {
             <Route path="affiliate" element={<AffiliateCatalogPage />} />
             <Route path="affiliate/orders" element={<AffiliateOrdersPage />} />
             <Route path="affiliate/p/:id" element={<AffiliateProductPage />} />
+            <Route path="marche-dz" element={<MarcheDzPage />} />
             <Route path="admin" element={<AdminPage />} />
             <Route path="coming-soon" element={<ComingSoonPage />} />
           </Route>

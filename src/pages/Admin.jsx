@@ -4,6 +4,7 @@ import { api, fmtDate, fmtDateTime, numberFmt, providerLabel } from '../api.js'
 import { Card, CardHeader, EmptyState, Icon, Spinner, useToast } from '../components.jsx'
 import { useAuth } from '../auth.js'
 import AffiliateAdmin from './admin/AffiliateAdmin.jsx'
+import MarcheDzAdmin from './admin/MarcheDzAdmin.jsx'
 
 const TABS = [
   { key: 'overview', label: 'Overview', icon: 'dashboard' },
@@ -50,36 +51,12 @@ const SECTIONS = [
     icon: 'building',
     note: 'Fournisseurs et marchés de gros.',
     children: [
-      { key: 'marche-dz', label: 'Marché algérien', note: 'Fournisseurs et prix en Algérie.' },
-      { key: 'marche-autre', label: 'Autre marché', note: 'Import et autres marchés.' },
+      { key: 'marche-dz', label: 'Marché algérien', note: 'Groupes de gros importés par CSV.' },
     ],
   },
 ]
 
 const SECTION_KEYS = SECTIONS.map((s) => s.key)
-
-function SubSectionList({ group, active, onPick }) {
-  return (
-    <ul className="tree-children">
-      {group.children.map((child) => (
-        <li key={child.key}>
-          <button
-            type="button"
-            className={`tree-leaf ${active === child.key ? 'active' : ''}`}
-            onClick={() => onPick(child)}
-          >
-            <span className="tree-branch" aria-hidden="true" />
-            <span className="tree-leaf-text">
-              <strong>{child.label}</strong>
-              <small className="muted">{child.note}</small>
-            </span>
-            <span className="pill pill-amber">À venir</span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  )
-}
 
 function Stat({ icon, tone, label, value, note }) {
   return (
@@ -101,8 +78,6 @@ export default function Admin() {
   const [params] = useSearchParams()
   const requested = params.get('section')
   const section = SECTION_KEYS.includes(requested) ? requested : 'leads'
-  const group = SECTIONS.find((s) => s.key === section)
-  const [picked, setPicked] = useState(null)
   const [tab, setTab] = useState('overview')
   const [overview, setOverview] = useState(null)
   const [users, setUsers] = useState(null)
@@ -233,11 +208,13 @@ export default function Admin() {
       <header className="page-head">
         <div>
           <span className="eyebrow">Administration</span>
-          <h1>{section === 'affiliate' ? 'Affiliate marketing' : 'Admin console'}</h1>
+          <h1>{section === 'affiliate' ? 'Affiliate marketing' : section === 'gros' ? 'Marché du gros' : 'Admin console'}</h1>
           <p className="muted">
             {section === 'affiliate'
               ? 'Import du catalogue, tarifs de livraison, commandes et commissions.'
-              : 'Every account, search, lead and export across the product.'}
+              : section === 'gros'
+                ? 'Import des groupes du marché algérien.'
+                : 'Every account, search, lead and export across the product.'}
           </p>
         </div>
         <span className="pill pill-amber"><Icon name="shield" size={14} /> Admin</span>
@@ -247,6 +224,10 @@ export default function Admin() {
 
       {section === 'affiliate' ? (
         <AffiliateAdmin />
+      ) : null}
+
+      {section === 'gros' ? (
+        <MarcheDzAdmin />
       ) : null}
 
       {section === 'leads' ? (
@@ -261,29 +242,7 @@ export default function Admin() {
             </button>
           ))}
         </div>
-      ) : section === 'affiliate' ? null : (
-        <Card>
-          <CardHeader
-            title={group.label}
-            subtitle={group.note}
-            actions={
-              <span className="pill pill-amber"><Icon name="list" size={13} /> {group.children.length} sous-sections</span>
-            }
-          />
-          <SubSectionList group={group} active={picked?.key ?? null} onPick={setPicked} />
-          {picked ? (
-            <div className="tree-detail">
-              <span className="tree-path">
-                <Icon name="chevron" size={12} />
-                {group.label} <span className="muted">/</span> {picked.label}
-              </span>
-              <p className="small muted mt-12">
-                {picked.note} Cette sous-section n'est pas encore ouverte pour les comptes.
-              </p>
-            </div>
-          ) : null}
-        </Card>
-      )}
+      ) : null}
 
       {section === 'leads' && tab === 'overview' ? (
         !overview ? <Spinner label="Loading admin metrics…" /> : (

@@ -873,6 +873,8 @@ export async function api(path, { method = 'GET', body } = {}) {
     return { ok: true }
   }
 
+  if (rest[0] === 'marche' && rest[1] === 'groups' && method === 'GET') return marcheGroups(params, false)
+
   if (rest[0] === 'affiliate') {
     if (rest[1] === 'catalog') return affiliateCatalog(params)
     if (rest[1] === 'products' && rest[2]) return affiliateProduct(rest[2])
@@ -902,6 +904,12 @@ export async function api(path, { method = 'GET', body } = {}) {
       return adminAffiliateSetStatus(rest[3], payload)
     }
     if (rest[1] === 'affiliate' && rest[2] === 'summary') return adminAffiliateSummary()
+
+    if (rest[1] === 'marche' && rest[2] === 'groups' && rest[3] === 'import' && method === 'POST') {
+      return adminMarcheImport(payload.rows)
+    }
+    if (rest[1] === 'marche' && rest[2] === 'groups' && !rest[3]) return marcheGroups(params, true)
+    if (rest[1] === 'marche' && rest[2] === 'groups' && method === 'DELETE') return adminMarcheDelete(rest[3])
 
     if (rest[1] === 'overview') return adminOverview()
     if (rest[1] === 'users' && !rest[2]) return adminUsers(params)
@@ -1473,6 +1481,121 @@ async function adminAffiliateSummary() {
       approvedAmount: Number(r.approved_amount || 0),
     })),
   }
+}
+
+// ─── marché du gros : marché algérien ───────────────────────────────────────
+
+const toMarcheGroup = (g) => ({
+  id: g.id,
+  name: g.name,
+  category: g.category,
+  description: g.description,
+  image: g.image,
+  price: g.price == null ? null : Number(g.price),
+  supplier: g.supplier,
+  phone: g.phone,
+  wilaya: g.wilaya,
+  items: Array.isArray(g.items) ? g.items.filter(Boolean) : [],
+  extra: g.extra && typeof g.extra === 'object' ? g.extra : {},
+  isActive: g.is_active,
+  sortOrder: g.sort_order,
+  createdAt: g.created_at,
+  updatedAt: g.updated_at,
+})
+
+async function marcheGroups(params, admin = false) {
+  const q = cleanSearch(str(params.get('q'), 80))
+  const category = str(params.get('category'), 120)
+  const page = Math.max(Number(params.get('page')) || 1, 1)
+  const perPage = Math.min(Math.max(Number(params.get('perPage')) || (admin ? 100 : 24), 6), 100)
+
+  let query = supabase
+    .from('marche_groups')
+    .select('*', { count: 'exact' })
+    .order('sort_order', { ascending: true })
+    .order('name', { ascending: true })
+    .range((page - 1) * perPage, page * perPage - 1)
+  if (!admin) query = query.eq('is_active', true)
+  if (q) {
+    query = query.or(
+      `name.ilike.%${q}%,category.ilike.%${q}%,description.ilike.%${q}%,supplier.ilike.%${q}%,wilaya.ilike.%${q}%`,
+    )
+  }
+  if (category) query = query.eq('category', category)
+
+  const { data, error, count } = await query
+  if (error) throw new ApiError(error.message, 500)
+
+  let categories = []
+  let activeQuery = supabase
+    .from('marche_groups')
+    .select('category')
+    .not('category', 'is', null)
+    .limit(2000)
+  if (!admin) activeQuery = activeQuery.eq('is_active', true)
+  const { data: catRows } = await activeQuery
+  categories = [...new Set((catRows || []).map((r) => r.category).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'fr'))
+
+  return {
+    rows: (data || []).map(toMarcheGroup),
+    total: count || 0,
+    page,
+    perPage,
+    pages: Math.max(1, Math.ceil((count || 0) / perPage)),
+    categories,
+  }
+}
+
+async function adminMarcheImport(rows) {
+  const list = arrayOf(rows).slice(0, 500)
+  if (!list.length) throw new ApiError('Aucune ligne à importer.', 400)
+  const clean = list
+    .map((r) => {
+      const name = str(r?.name, 200)
+      if (!name) return null
+      const price = r.price == null || r.price === '' ? null : Number(r.price)
+      return {
+        name,
+        category: str(r.category, 120) || null,
+        description: str(r.description, 4000) || null,
+        image: /^https:\/\//i.test(String(r.image || '')) ? String(r.image) : null,
+        price: Number.isFinite(price) && price >= 0 ? Math.round(price * 100) / 100 : null,
+        supplier: str(r.supplier, 160) || null,
+        phone: str(r.phone, 40) || null,
+        wilaya: str(r.wilaya, 120) || null,
+        items: Array.isArray(r.items) ? r.items.map((x) => String(x).slice(0, 160)).filter(Boolean).slice(0, 80) : [],
+        extra: r.extra && typeof r.extra === 'object' && !Array.isArray(r.extra) ? r.extra : {},
+        is_active: r.is_active !== false,
+        sort_order: Number.isFinite(Number(r.sort_order)) ? Math.trunc(Number(r.sort_order)) : 0,
+      }
+    })
+    .filter(Boolean)
+  if (!clean.length) throw new ApiError('Aucune ligne valide dans ce lot.', 400)
+
+  const names = [...new Set(clean.map((r) => r.name))]
+  const existed = new Set()
+  for (let i = 0; i < names.length; i += 100) {
+    // eslint-disable-next-line no-await-in-loop
+    const { data: existing, error: readError } = await supabase
+      .from('marche_groups')
+      .select('name')
+      .in('name', names.slice(i, i + 100))
+    if (readError) throw new ApiError(readError.message, 500)
+    for (const row of existing || []) existed.add(row.name)
+  }
+
+  const { error } = await supabase.from('marche_groups').upsert(clean, { onConflict: 'name' })
+  if (error) throw new ApiError(error.message, 500)
+
+  const updated = clean.filter((r) => existed.has(r.name)).length
+  return { created: clean.length - updated, updated, skipped: list.length - clean.length }
+}
+
+async function adminMarcheDelete(id) {
+  const { error } = await supabase.from('marche_groups').delete().eq('id', Number(id))
+  if (error) throw new ApiError(error.message, 500)
+  return { ok: true }
 }
 
 // ─── admin ──────────────────────────────────────────────────────────────────
