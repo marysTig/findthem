@@ -7,7 +7,7 @@ import { parseCsv } from './affiliateCsv.js'
  *
  *   nom / groupe / name, categorie / category, description, image,
  *   prix / price, fournisseur / supplier, telephone / phone,
- *   wilaya / ville / city, produits / items
+ *   lien / link / url, wilaya / ville / city, produits / items
  *
  * Un fichier sans en-tête reconnu reste accepté : 1re colonne = nom,
  * 2e = catégorie, 3e = description, le reste = détail.
@@ -32,6 +32,7 @@ const ALIASES = {
   price: ['prix', 'price', 'tarif', 'montant', 'prix_gros', 'prix_groupe', 'prix_unitaire'],
   supplier: ['fournisseur', 'supplier', 'vendeur', 'grossiste', 'boutique', 'magasin', 'partenaire', 'marque'],
   phone: ['telephone', 'phone', 'tel', 'contact', 'whatsapp', 'numero', 'mobile'],
+  link: ['lien', 'link', 'url', 'lien_groupe', 'groupe_lien', 'group_link', 'invite', 'invitation', 'lien_invitation', 'lien_whatsapp', 'whatsapp_link', 'lien_telegram', 'telegram_link'],
   wilaya: ['wilaya', 'ville', 'city', 'region', 'localisation', 'adresse', 'lieu'],
   items: ['produits', 'products', 'articles', 'contenu', 'contenu_groupe', 'liste', 'liste_produits', 'elements', 'items'],
   active: ['actif', 'active', 'is_active', 'statut', 'status'],
@@ -67,6 +68,14 @@ const parseActive = (raw) => {
 const cleanImage = (raw) => {
   const url = String(raw || '').trim()
   return /^https:\/\//i.test(url) ? url : null
+}
+
+export const cleanGroupLink = (raw) => {
+  let url = String(raw || '').trim()
+  if (!url) return null
+  if (url.startsWith('//')) url = `https:${url}`
+  else if (/^(t\.me|telegram\.me|chat\.whatsapp\.com|wa\.me|www\.)/i.test(url)) url = `https://${url}`
+  return /^https?:\/\//i.test(url) ? url.slice(0, 1000) : null
 }
 
 function parseItems(raw) {
@@ -109,6 +118,7 @@ function buildGroupRow(name, cells, map, headers, rawRow) {
     price: price == null ? null : Math.round(price * 100) / 100,
     supplier: cell('supplier').slice(0, 160) || null,
     phone: cell('phone').slice(0, 40) || null,
+    link: cleanGroupLink(cell('link')),
     wilaya: cell('wilaya').slice(0, 120) || null,
     items: items.slice(0, 80),
     extra,

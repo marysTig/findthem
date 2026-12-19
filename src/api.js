@@ -1485,6 +1485,26 @@ async function adminAffiliateSummary() {
 
 // ─── marché du gros : marché algérien ───────────────────────────────────────
 
+const cleanMarcheLink = (raw) => {
+  let url = String(raw || '').trim()
+  if (!url) return null
+  if (url.startsWith('//')) url = `https:${url}`
+  else if (/^(t\.me|telegram\.me|chat\.whatsapp\.com|wa\.me|www\.)/i.test(url)) url = `https://${url}`
+  return /^https?:\/\//i.test(url) ? url.slice(0, 1000) : null
+}
+
+// Les anciens imports sans colonne « lien » rangeaient le lien dans extra.
+const linkFromExtra = (extra) => {
+  if (!extra || typeof extra !== 'object') return null
+  for (const [key, value] of Object.entries(extra)) {
+    if (/lien|link|url|invit|whatsapp|telegram/i.test(key)) {
+      const found = cleanMarcheLink(value)
+      if (found) return found
+    }
+  }
+  return null
+}
+
 const toMarcheGroup = (g) => ({
   id: g.id,
   name: g.name,
@@ -1494,6 +1514,7 @@ const toMarcheGroup = (g) => ({
   price: g.price == null ? null : Number(g.price),
   supplier: g.supplier,
   phone: g.phone,
+  link: cleanMarcheLink(g.link) || linkFromExtra(g.extra),
   wilaya: g.wilaya,
   items: Array.isArray(g.items) ? g.items.filter(Boolean) : [],
   extra: g.extra && typeof g.extra === 'object' ? g.extra : {},
@@ -1518,7 +1539,7 @@ async function marcheGroups(params, admin = false) {
   if (!admin) query = query.eq('is_active', true)
   if (q) {
     query = query.or(
-      `name.ilike.%${q}%,category.ilike.%${q}%,description.ilike.%${q}%,supplier.ilike.%${q}%,wilaya.ilike.%${q}%`,
+      `name.ilike.%${q}%,category.ilike.%${q}%,description.ilike.%${q}%,supplier.ilike.%${q}%,wilaya.ilike.%${q}%,link.ilike.%${q}%`,
     )
   }
   if (category) query = query.eq('category', category)
@@ -1563,6 +1584,7 @@ async function adminMarcheImport(rows) {
         price: Number.isFinite(price) && price >= 0 ? Math.round(price * 100) / 100 : null,
         supplier: str(r.supplier, 160) || null,
         phone: str(r.phone, 40) || null,
+        link: cleanMarcheLink(r.link),
         wilaya: str(r.wilaya, 120) || null,
         items: Array.isArray(r.items) ? r.items.map((x) => String(x).slice(0, 160)).filter(Boolean).slice(0, 80) : [],
         extra: r.extra && typeof r.extra === 'object' && !Array.isArray(r.extra) ? r.extra : {},

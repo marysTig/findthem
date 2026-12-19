@@ -12,6 +12,7 @@ create table if not exists public.marche_groups (
   price       numeric(12,2) check (price is null or price >= 0),
   supplier    text,
   phone       text,
+  link        text,
   wilaya      text,
   items       jsonb not null default '[]'::jsonb,
   extra       jsonb not null default '{}'::jsonb,
@@ -20,6 +21,9 @@ create table if not exists public.marche_groups (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+
+-- Lien direct du groupe (WhatsApp, Telegram…), ajouté après la première version.
+alter table public.marche_groups add column if not exists link text;
 
 create index if not exists idx_marche_groups_active on public.marche_groups(is_active);
 create index if not exists idx_marche_groups_category on public.marche_groups(category);

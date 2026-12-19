@@ -73,11 +73,18 @@ function GroupDetail({ group, onClose }) {
           </dl>
         ) : null}
 
-        {group.phone ? (
-          <a className="btn btn-primary" href={`tel:${group.phone.replace(/\s+/g, '')}`}>
-            <Icon name="phone" size={16} /> Appeler le fournisseur
-          </a>
-        ) : null}
+        <div className="row gap-8 wrap">
+          {group.link ? (
+            <a className="btn btn-primary" href={group.link} target="_blank" rel="noopener noreferrer">
+              <Icon name="external" size={16} /> Ouvrir le groupe
+            </a>
+          ) : null}
+          {group.phone ? (
+            <a className="btn btn-secondary" href={`tel:${group.phone.replace(/\s+/g, '')}`}>
+              <Icon name="phone" size={16} /> Appeler le fournisseur
+            </a>
+          ) : null}
+        </div>
       </div>
     </Modal>
   )
@@ -203,35 +210,56 @@ export default function MarcheDzPage() {
       {rows.length ? (
         <>
           <div className="marche-grid">
-            {rows.map((g) => (
-              <button key={g.id} type="button" className="marche-card" onClick={() => setActive(g)}>
-                <div className="marche-media">
-                  <GroupMedia group={g} />
-                  {g.category ? <span className="marche-tag">{g.category}</span> : null}
-                </div>
-                <div className="marche-card-body">
-                  <h3 className="marche-card-title" dir="auto">{g.name}</h3>
-                  {g.description ? <p className="marche-card-desc" dir="auto">{g.description}</p> : null}
-                  <div className="marche-meta">
-                    {g.supplier ? <span><Icon name="building" size={13} /> {g.supplier}</span> : null}
-                    {g.wilaya ? <span><Icon name="pin" size={13} /> {g.wilaya}</span> : null}
-                    {g.phone ? <span><Icon name="phone" size={13} /> {g.phone}</span> : null}
+            {rows.map((g) => {
+              const cardBody = (
+                <>
+                  <div className="marche-media">
+                    <GroupMedia group={g} />
+                    {g.category ? <span className="marche-tag">{g.category}</span> : null}
                   </div>
-                  {g.items.length ? (
-                    <div className="marche-items-preview">
-                      {g.items.slice(0, 3).map((item, i) => (
-                        <span key={`${item}-${i}`} className="marche-item small" dir="auto">{item}</span>
-                      ))}
-                      {g.items.length > 3 ? <span className="marche-item-more">+{g.items.length - 3}</span> : null}
+                  <div className="marche-card-body">
+                    <h3 className="marche-card-title" dir="auto">{g.name}</h3>
+                    {g.description ? <p className="marche-card-desc" dir="auto">{g.description}</p> : null}
+                    <div className="marche-meta">
+                      {g.supplier ? <span><Icon name="building" size={13} /> {g.supplier}</span> : null}
+                      {g.wilaya ? <span><Icon name="pin" size={13} /> {g.wilaya}</span> : null}
+                      {g.phone ? <span><Icon name="phone" size={13} /> {g.phone}</span> : null}
                     </div>
-                  ) : null}
-                  <div className="marche-card-foot">
-                    {g.price != null ? <strong className="marche-price">{fmtDA(g.price)}</strong> : <span className="small muted">Prix sur demande</span>}
-                    <span className="marche-open">Voir le groupe <Icon name="chevron" size={14} /></span>
+                    {g.items.length ? (
+                      <div className="marche-items-preview">
+                        {g.items.slice(0, 3).map((item, i) => (
+                          <span key={`${item}-${i}`} className="marche-item small" dir="auto">{item}</span>
+                        ))}
+                        {g.items.length > 3 ? <span className="marche-item-more">+{g.items.length - 3}</span> : null}
+                      </div>
+                    ) : null}
+                    <div className="marche-card-foot">
+                      {g.price != null ? <strong className="marche-price">{fmtDA(g.price)}</strong> : <span className="small muted">Prix sur demande</span>}
+                      {g.link ? (
+                        <span className="marche-open">Ouvrir le groupe <Icon name="external" size={14} /></span>
+                      ) : (
+                        <span className="marche-open">Voir le groupe <Icon name="chevron" size={14} /></span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </button>
-            ))}
+                </>
+              )
+              return g.link ? (
+                <a
+                  key={g.id}
+                  className="marche-card"
+                  href={g.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {cardBody}
+                </a>
+              ) : (
+                <button key={g.id} type="button" className="marche-card" onClick={() => setActive(g)}>
+                  {cardBody}
+                </button>
+              )
+            })}
           </div>
           <Pagination
             page={data.page}
