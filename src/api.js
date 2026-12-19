@@ -1505,16 +1505,20 @@ const linkFromExtra = (extra) => {
   return null
 }
 
-const toMarcheGroup = (g) => ({
+const toMarcheGroup = (g) => {
+  // Ancien import : le lien Telegram a été rangé dans la catégorie.
+  const catIsUrl = /^(https?:\/\/|t\.me\/)/i.test(String(g.category || '').trim())
+  const category = catIsUrl ? null : g.category
+  return {
   id: g.id,
   name: g.name,
-  category: g.category,
+  category,
   description: g.description,
   image: g.image,
   price: g.price == null ? null : Number(g.price),
   supplier: g.supplier,
   phone: g.phone,
-  link: cleanMarcheLink(g.link) || linkFromExtra(g.extra),
+  link: cleanMarcheLink(g.link) || cleanMarcheLink(catIsUrl ? g.category : '') || linkFromExtra(g.extra),
   wilaya: g.wilaya,
   items: Array.isArray(g.items) ? g.items.filter(Boolean) : [],
   extra: g.extra && typeof g.extra === 'object' ? g.extra : {},
@@ -1522,7 +1526,8 @@ const toMarcheGroup = (g) => ({
   sortOrder: g.sort_order,
   createdAt: g.created_at,
   updatedAt: g.updated_at,
-})
+  }
+}
 
 async function marcheGroups(params, admin = false) {
   const q = cleanSearch(str(params.get('q'), 80))
@@ -1555,7 +1560,9 @@ async function marcheGroups(params, admin = false) {
     .limit(2000)
   if (!admin) activeQuery = activeQuery.eq('is_active', true)
   const { data: catRows } = await activeQuery
-  categories = [...new Set((catRows || []).map((r) => r.category).filter(Boolean))]
+  categories = [...new Set((catRows || [])
+    .map((r) => r.category)
+    .filter((c) => c && !/^(https?:\/\/|t\.me\/)/i.test(String(c).trim())))]
     .sort((a, b) => a.localeCompare(b, 'fr'))
 
   return {
