@@ -276,7 +276,7 @@ export default function MarcheDzAdmin() {
             <div className="table-wrap">
               <table className="table">
                 <thead>
-                                        <tr><th>Groupe</th><th>Catégorie</th><th>Fournisseur</th><th>Téléphone</th><th>Lien</th><th>Wilaya</th><th className="num">Produits</th><th>Mis à jour</th><th /></tr>
+                                        <tr><th>Groupe</th><th>Catégorie</th><th>Fournisseur</th><th>Téléphone</th><th>Wilaya</th><th className="num">Produits</th><th>Mis à jour</th><th /></tr>
                 </thead>
                 <tbody>
                   {rows.map((g) => (
@@ -293,13 +293,6 @@ export default function MarcheDzAdmin() {
                       <td className="muted">{g.category || '—'}</td>
                       <td className="muted">{g.supplier || '—'}</td>
                       <td className="muted">{g.phone || '—'}</td>
-                      <td>
-                        {g.link ? (
-                          <a className="link small" href={g.link} target="_blank" rel="noopener noreferrer">Ouvrir <Icon name="external" size={12} /></a>
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
-                      </td>
                       <td className="muted">{g.wilaya || '—'}</td>
                       <td className="num">{g.items.length}</td>
                       <td className="muted small">{fmtDate(g.updatedAt)}</td>

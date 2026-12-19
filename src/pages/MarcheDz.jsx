@@ -16,7 +16,7 @@ function GroupMedia({ group }) {
 
 function GroupDetail({ group, onClose }) {
   if (!group) return null
-  const extras = Object.entries(group.extra || {}).filter(([, value]) => value)
+  const extras = Object.entries(group.extra || {}).filter(([, value]) => value && !/^https?:\/\//i.test(String(value).trim()))
   return (
     <Modal open={Boolean(group)} onClose={onClose} title={group.name} wide footer={<button className="btn btn-primary" onClick={onClose}>Fermer</button>}>
       <div className="marche-detail stack gap-16">
@@ -74,13 +74,8 @@ function GroupDetail({ group, onClose }) {
         ) : null}
 
         <div className="row gap-8 wrap">
-          {group.link ? (
-            <a className="btn btn-primary" href={group.link} target="_blank" rel="noopener noreferrer">
-              <Icon name="external" size={16} /> Ouvrir le groupe
-            </a>
-          ) : null}
           {group.phone ? (
-            <a className="btn btn-secondary" href={`tel:${group.phone.replace(/\s+/g, '')}`}>
+            <a className="btn btn-primary" href={`tel:${group.phone.replace(/\s+/g, '')}`}>
               <Icon name="phone" size={16} /> Appeler le fournisseur
             </a>
           ) : null}
@@ -236,9 +231,9 @@ export default function MarcheDzPage() {
                     <div className="marche-card-foot">
                       {g.price != null ? <strong className="marche-price">{fmtDA(g.price)}</strong> : <span className="small muted">Prix sur demande</span>}
                       {g.link ? (
-                        <span className="marche-open">Ouvrir le groupe <Icon name="external" size={14} /></span>
+                        <span className="marche-open" aria-hidden="true"><Icon name="external" size={14} /></span>
                       ) : (
-                        <span className="marche-open">Voir le groupe <Icon name="chevron" size={14} /></span>
+                        <span className="marche-open"><Icon name="chevron" size={14} /></span>
                       )}
                     </div>
                   </div>
