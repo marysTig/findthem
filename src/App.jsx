@@ -23,6 +23,7 @@ import AffiliateProductPage from './pages/affiliate/Product.jsx'
 import AffiliateOrdersPage from './pages/affiliate/Orders.jsx'
 import ComingSoonPage from './pages/ComingSoon.jsx'
 import MarcheDzPage from './pages/MarcheDz.jsx'
+import LandingPage from './pages/Landing.jsx'
 
 const NAV = [
   { to: '/app', icon: 'dashboard', label: 'Dashboard', end: true },
@@ -319,11 +320,12 @@ function HomeEntry() {
   return session?.user?.isAdmin ? <Navigate to="/app/admin" replace /> : <DashboardPage />
 }
 
-// The site root opens the dashboard. A visitor must sign in or create an account first.
+// The site root shows the dashboard. A visitor sees a preview, and any action
+// asks to sign in or create an account first.
 function RootEntry() {
   const { session, loading } = useAuth()
   if (loading) return <div className="boot"><Spinner label="Loading…" /></div>
-  if (!session?.user) return <Navigate to="/login" replace />
+  if (!session?.user) return <LandingPage />
   return <Navigate to={session.user.isAdmin ? '/app/admin' : '/app'} replace />
 }
 
