@@ -57,20 +57,12 @@ export const can = (planId, feature) => {
   return true
 }
 
-// Payment method by country: bank transfer (RIB) in Algeria, Paddle elsewhere.
-// Nothing is simulated: a plan changes only when the payment really arrives.
+// Payment method: card (CIB / Edahabia) through SlickPay.
+// Nothing is simulated: a plan changes only when SlickPay confirms the payment.
 export const PAYMENT_STATUS = {
-  configured: false,
-  providers: ['paddle', 'bank_transfer'],
-  methods: [
-    { id: 'bank_transfer', label: 'Bank transfer (RIB)', countries: 'Algeria' },
-    { id: 'paddle', label: 'Card and PayPal', countries: 'All other countries' },
-  ],
-  missing: [
-    'VITE_PADDLE_CLIENT_TOKEN',
-    'VITE_PADDLE_PRICE_STARTER',
-    'VITE_PADDLE_PRICE_GROWTH',
-    'VITE_PADDLE_PRICE_PRO',
-  ],
-  note: 'Algeria: bank transfer to the RIB account. Other countries: card or PayPal through Paddle.',
+  configured: true,
+  providers: ['slickpay'],
+  methods: [{ id: 'slickpay', label: 'Card (CIB / Edahabia)', countries: 'Algeria' }],
+  missing: [],
+  note: 'Payments are handled by SlickPay (CIB / Edahabia cards) in Algerian dinars (DZD).',
 }

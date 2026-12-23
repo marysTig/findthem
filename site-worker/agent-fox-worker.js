@@ -226,6 +226,209 @@ async function handlePlaces(request, env, url) {
   })
 }
 
+// SlickPay payments (CIB / Edahabia cards, Algeria).
+// The public key stays on the server as the secret SLICKPAY_PUBLIC_KEY.
+// Prices are in DZD (SlickPay works in DZD, minimum 100).
+const SLICKPAY_API = 'https://prodapi.slick-pay.com/api/v2'
+const SLICKPAY_PLANS = {
+  starter: { name: 'Starter', price: 5000, credits: 100 },
+  growth: { name: 'Growth', price: 10000, credits: 300 },
+  pro: { name: 'Pro', price: 20000, credits: 1000 },
+}
+
+function supabaseBase(env) {
+  const url = String(env.SUPABASE_URL || '').replace(/\/$/, '')
+  const key = env.SUPABASE_SERVICE_ROLE_KEY || ''
+  return { url, key }
+}
+
+async function supabaseRest(env, path, options = {}) {
+  const { url, key } = supabaseBase(env)
+  const res = await fetch(`${url}/rest/v1${path}`, {
+    ...options,
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+  })
+  const text = await res.text()
+  let data = null
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    data = null
+  }
+  return { ok: res.ok, status: res.status, data }
+}
+
+async function userFromToken(env, token) {
+  const { url, key } = supabaseBase(env)
+  if (!url || !key || !token) return null
+  const res = await fetch(`${url}/auth/v1/user`, {
+    headers: { apikey: key, Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) return null
+  return res.json().catch(() => null)
+}
+
+async function slickpayFetch(env, path, options = {}) {
+  const key = env.SLICKPAY_PUBLIC_KEY || ''
+  if (!key) return { ok: false, status: 503, data: { message: 'SlickPay key is not configured.' } }
+  const res = await fetch(`${SLICKPAY_API}${path}`, {
+    ...options,
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'AGENT-FOX/1.0 (https://agent-fox-web-tw41ao.freebuff.site)',
+      Authorization: `Bearer ${key}`,
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    },
+  })
+  const text = await res.text()
+  let data = null
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    data = null
+  }
+  return { ok: res.ok, status: res.status, data }
+}
+
+// Applies a paid invoice to the user account. Safe to call more than once:
+// the invoice number is written in the ledger and checked before any change.
+async function applyPaidInvoice(env, invoiceId, userId, planId) {
+  const plan = SLICKPAY_PLANS[planId]
+  if (!plan || !userId) return { ok: false, reason: 'bad_invoice_meta' }
+  const reason = `Plan ${plan.name} activé (SlickPay #${invoiceId})`
+  const existing = await supabaseRest(
+    env,
+    `/credit_ledger?select=id&user_id=eq.${encodeURIComponent(userId)}&reason=eq.${encodeURIComponent(reason)}&limit=1`,
+  )
+  if (!existing.ok) return { ok: false, reason: 'database_error' }
+  if (Array.isArray(existing.data) && existing.data.length > 0) return { ok: true, already: true, plan: planId }
+
+  const profile = await supabaseRest(
+    env,
+    `/profiles?select=id,credits_remaining&id=eq.${encodeURIComponent(userId)}&limit=1`,
+  )
+  if (!profile.ok || !Array.isArray(profile.data) || profile.data.length === 0) {
+    return { ok: false, reason: 'user_not_found' }
+  }
+  const previous = Number(profile.data[0].credits_remaining) || 0
+  const delta = plan.credits - previous
+
+  const patch = await supabaseRest(env, `/profiles?id=eq.${encodeURIComponent(userId)}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ plan: planId, plan_status: 'active', credits_remaining: plan.credits }),
+  })
+  if (!patch.ok) return { ok: false, reason: 'database_error' }
+
+  if (delta !== 0) {
+    await supabaseRest(env, '/credit_ledger', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ user_id: userId, delta, reason }),
+    })
+  }
+  return { ok: true, plan: planId }
+}
+
+// Checks the invoice with SlickPay, then applies the plan when it is paid.
+async function settleInvoice(env, invoiceId, expectedUserId) {
+  const show = await slickpayFetch(env, `/users/invoices/${encodeURIComponent(invoiceId)}`)
+  if (!show.ok || !show.data) return { paid: false, error: 'invoice_lookup_failed' }
+  const invoice = show.data.data || show.data.invoice || show.data
+  if (Number(invoice.completed) !== 1) return { paid: false }
+  const meta = invoice.meta_data || {}
+  const expectedSig = env.SLICKPAY_WEBHOOK_SIGNATURE || ''
+  if (expectedSig && meta.signature !== expectedSig) return { paid: false, error: 'bad_signature' }
+  const rows = Array.isArray(meta.webhook_meta_data) ? meta.webhook_meta_data : []
+  const info = rows[0] || {}
+  const userId = String(info.user_id || '')
+  const planId = String(info.plan || '')
+  if (!userId || !SLICKPAY_PLANS[planId]) return { paid: false, error: 'bad_invoice_meta' }
+  if (expectedUserId && userId !== expectedUserId) return { paid: false, error: 'user_mismatch' }
+  const applied = await applyPaidInvoice(env, invoiceId, userId, planId)
+  if (!applied.ok) return { paid: false, error: applied.reason }
+  return { paid: true, plan: planId }
+}
+
+async function handleSlickPay(request, env, url) {
+  if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405)
+  const raw = await request.text()
+  if (raw.length > 8000) return json({ error: 'request too large' }, 413)
+  let body
+  try {
+    body = JSON.parse(raw || '{}')
+  } catch {
+    return json({ error: 'invalid JSON body' }, 400)
+  }
+
+  if (url.pathname === '/api/slickpay/webhook') {
+    // The webhook body is only a trigger: the invoice is always re-read from
+    // SlickPay with our key, then checked (paid, signature, user, plan).
+    const invoiceId = body.id || body.invoice_id || body.data?.id || body.invoice?.id
+    if (!invoiceId) return json({ ok: false, error: 'missing invoice id' }, 400)
+    const result = await settleInvoice(env, invoiceId, null)
+    return json({ ok: Boolean(result.paid), ...result }, result.paid ? 200 : 200)
+  }
+
+  if (!sameOrigin(request, url)) return json({ error: 'forbidden' }, 403)
+  const token = String(body.accessToken || '').replace(/^Bearer\s+/i, '')
+  const user = await userFromToken(env, token)
+  if (!user?.id) return json({ error: 'Authentication required' }, 401)
+
+  if (url.pathname === '/api/slickpay/verify') {
+    const invoiceId = String(body.invoiceId || '')
+    if (!invoiceId) return json({ error: 'invoiceId is required' }, 400)
+    const result = await settleInvoice(env, invoiceId, user.id)
+    return json(result)
+  }
+
+  if (url.pathname === '/api/slickpay/checkout') {
+    if (!env.SLICKPAY_PUBLIC_KEY) return json({ error: 'SlickPay is not configured yet.' }, 503)
+    const planId = String(body.plan || '')
+    const plan = SLICKPAY_PLANS[planId]
+    if (!plan) return json({ error: 'Unknown plan' }, 400)
+
+    const fullName = String(user.user_metadata?.full_name || body.fullName || 'Client AGENT FOX').trim()
+    const parts = fullName.split(/\s+/)
+    const firstname = parts[0] || 'Client'
+    const lastname = parts.slice(1).join(' ') || 'AGENT FOX'
+    const origin = url.origin
+
+    const payload = {
+      amount: plan.price,
+      firstname,
+      lastname,
+      email: user.email || 'support@findthem.app',
+      phone: String(body.phone || user.user_metadata?.phone || '0550000000'),
+      address: String(body.address || 'Algérie'),
+      note: `AGENT FOX ${plan.name}`,
+      items: [{ name: `AGENT FOX ${plan.name} — 1 mois`, price: plan.price, quantity: 1 }],
+      url: `${origin}/app/billing?slickpay=return`,
+      webhook_url: `${origin}/api/slickpay/webhook`,
+      webhook_meta_data: [{ user_id: user.id, plan: planId }],
+    }
+    if (env.SLICKPAY_WEBHOOK_SIGNATURE) payload.webhook_signature = env.SLICKPAY_WEBHOOK_SIGNATURE
+
+    const created = await slickpayFetch(env, '/users/invoices', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+    const data = created.data || {}
+    if (!created.ok || Number(data.success) !== 1 || !data.url) {
+      const message = data.message || (Array.isArray(data.errors) ? data.errors.join(' ') : '') || 'SlickPay refused the payment request.'
+      return json({ error: message }, 502)
+    }
+    return json({ id: data.id, url: data.url, amount: plan.price, currency: 'DZD' })
+  }
+
+  return json({ error: 'not found' }, 404)
+}
+
 async function serveAsset(request, env, url) {
   const pathname = url.pathname
   const last = pathname.split('/').pop() || ''
@@ -273,6 +476,14 @@ export default {
 
     if (url.pathname === '/api/places/search' || url.pathname === '/api/places/status') {
       return handlePlaces(request, env, url)
+    }
+
+    if (
+      url.pathname === '/api/slickpay/checkout' ||
+      url.pathname === '/api/slickpay/verify' ||
+      url.pathname === '/api/slickpay/webhook'
+    ) {
+      return handleSlickPay(request, env, url)
     }
 
     return serveAsset(request, env, url)

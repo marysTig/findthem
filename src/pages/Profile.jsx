@@ -5,7 +5,6 @@ import { Card, CardHeader, Icon, useToast } from '../components.jsx'
 import { isDesktop, appVersion, checkUpdate, installUpdate, formatUpdateDate } from '../desktop.js'
 import { readGooglePlacesKey, saveGooglePlacesKey } from '../lib/providers.js'
 import { WORLD_COUNTRIES } from '../lib/countries.js'
-import { BANK_TRANSFER, paymentMethodFor } from '../lib/payments.js'
 
 export default function Profile() {
   const { session, refresh, logout } = useAuth()
@@ -143,11 +142,7 @@ export default function Profile() {
                   <option key={name} value={name}>{name}</option>
                 ))}
               </select>
-              <span className="small muted">
-                {paymentMethodFor(form.country) === BANK_TRANSFER
-                  ? 'You pay by bank transfer (RIB).'
-                  : 'You pay by card or PayPal.'}
-              </span>
+              <span className="small muted">You pay by card (CIB / Edahabia) with SlickPay.</span>
             </label>
             <label className="field">
               <span className="field-label">Email</span>

@@ -1,125 +1,54 @@
-// Payment method by country.
+// Card payment through SlickPay (CIB / Edahabia cards, Algeria).
 //
-// Algeria  → bank transfer to a RIB account (money is sent by the customer).
-// Otherwise → card / PayPal through Paddle.
-//
-// The RIB account and the Paddle price IDs are not hard-coded: they come from
-// VITE_* variables so the values can be set without a code change. Nothing is
-// simulated: a plan only changes when the money really arrives.
+// The browser never sees the SlickPay key. It asks the site server to create
+// the invoice, then redirects the user to the SlickPay payment page. When the
+// user comes back, the server checks the payment with SlickPay and applies
+// the plan. No payment is simulated: a plan changes only after SlickPay
+// confirms that the invoice is paid.
 
-const env = import.meta.env || {}
+import { supabase } from '../supabase.js'
 
-export const BANK_TRANSFER = 'bank_transfer'
-export const PADDLE = 'paddle'
+export const SLICKPAY = 'slickpay'
 
-const ALGERIA_NAMES = ['algeria', 'algérie', 'algerie', 'dz', 'dza', 'الجزائر']
-
-/** True when the account country is Algeria. */
-export function isAlgeria(country) {
-  const value = String(country || '').trim().toLowerCase()
-  return ALGERIA_NAMES.includes(value)
+/** Prices shown next to the USD price, in DZD (same values as the server). */
+export const slickpayPlans = {
+  starter: 5000,
+  growth: 10000,
+  pro: 20000,
 }
 
-/** 'bank_transfer' for Algeria, 'paddle' for every other country. */
-export function paymentMethodFor(country) {
-  return isAlgeria(country) ? BANK_TRANSFER : PADDLE
-}
-
-export const bankTransfer = {
-  accountName: env.VITE_BANK_ACCOUNT_NAME || '',
-  bankName: env.VITE_BANK_NAME || '',
-  rib: env.VITE_BANK_RIB || '',
-  swift: env.VITE_BANK_SWIFT || '',
-  currency: env.VITE_BANK_CURRENCY || 'DZD',
-  contactEmail: env.VITE_PAYMENT_CONTACT_EMAIL || 'support@findthem.app',
-  whatsapp: env.VITE_BANK_WHATSAPP || '',
-}
-
-/** True when a WhatsApp number is set, so proof can be sent there. */
-export const whatsappReady = Boolean(bankTransfer.whatsapp)
-
-/** Builds a wa.me link with a short pre-filled message. Returns '' if no number. */
-export function whatsappProofLink(reference) {
-  const digits = String(bankTransfer.whatsapp || '').replace(/\D/g, '')
-  if (!digits) return ''
-  const text = encodeURIComponent(
-    `Hello, I am sending the payment proof for AGENT FOX. Reference: ${reference || ''}. Please activate my plan.`,
-  )
-  return `https://wa.me/${digits}?text=${text}`
-}
-
-/** True when the RIB is filled in, so the details can be shown. */
-export const bankTransferReady = Boolean(bankTransfer.rib)
-
-export const paddle = {
-  clientToken: env.VITE_PADDLE_CLIENT_TOKEN || '',
-  environment: env.VITE_PADDLE_ENV === 'sandbox' ? 'sandbox' : 'production',
-  prices: {
-    starter: env.VITE_PADDLE_PRICE_STARTER || '',
-    growth: env.VITE_PADDLE_PRICE_GROWTH || '',
-    pro: env.VITE_PADDLE_PRICE_PRO || '',
-  },
-}
-
-export const paddleReady = Boolean(paddle.clientToken && Object.values(paddle.prices).some(Boolean))
-
-export const paddlePriceFor = (planId) => paddle.prices[planId] || ''
-
-const SCRIPT_URL = 'https://cdn.paddle.com/paddle/v2/paddle.js'
-let loading = null
-
-/** Loads Paddle.js once, then initializes it with the client-side token. */
-export function loadPaddle() {
-  if (typeof window === 'undefined') {
-    return Promise.reject(new Error('Card payment is only available in the browser.'))
+async function accessToken() {
+  const { data } = await supabase.auth.getSession()
+  let token = data?.session?.access_token || ''
+  if (!token) {
+    const refreshed = await supabase.auth.refreshSession()
+    token = refreshed.data?.session?.access_token || ''
   }
-  if (loading) return loading
-  loading = new Promise((resolve, reject) => {
-    const start = () => {
-      try {
-        if (paddle.environment === 'sandbox') window.Paddle.Environment.set('sandbox')
-        window.Paddle.Initialize({ token: paddle.clientToken })
-        resolve(window.Paddle)
-      } catch (err) {
-        loading = null
-        reject(err)
-      }
-    }
-    if (window.Paddle) {
-      start()
-      return
-    }
-    const script = document.createElement('script')
-    script.src = SCRIPT_URL
-    script.async = true
-    script.onload = start
-    script.onerror = () => {
-      loading = null
-      reject(new Error('The payment page could not load. Check your connection and try again.'))
-    }
-    document.head.appendChild(script)
+  if (!token) throw new Error('Please sign in again to pay.')
+  return token
+}
+
+async function postJson(path, body) {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
   })
-  return loading
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || data.message || 'The payment request failed. Try again.')
+  return data
 }
 
-/** Opens the Paddle overlay checkout for one plan. */
-export async function openPaddleCheckout({ planId, planName, email, userId, onCompleted }) {
-  if (!paddleReady) {
-    throw new Error('Card payment is not open yet. Please contact support.')
-  }
-  const priceId = paddlePriceFor(planId)
-  if (!priceId) {
-    throw new Error(`The ${planName || planId} price is not set up yet. Please contact support.`)
-  }
-  const instance = await loadPaddle()
-  const options = {
-    items: [{ priceId, quantity: 1 }],
-    customData: { userId: String(userId || ''), planId: String(planId) },
-    settings: { displayMode: 'overlay', theme: 'light' },
-    eventCallback: (event) => {
-      if (event?.name === 'checkout.completed') onCompleted?.(event.data || null)
-    },
-  }
-  if (email) options.customer = { email }
-  instance.Checkout.open(options)
+/** Creates a SlickPay invoice and sends the browser to its payment page. */
+export async function startSlickPayCheckout({ planId }) {
+  const token = await accessToken()
+  const data = await postJson('/api/slickpay/checkout', { plan: planId, accessToken: token })
+  if (!data?.url) throw new Error('The payment page could not be opened. Try again.')
+  window.location.href = data.url
+}
+
+/** Asks the server to check a returned invoice and apply the plan if paid. */
+export async function verifySlickPayPayment({ invoiceId }) {
+  const token = await accessToken()
+  return postJson('/api/slickpay/verify', { invoiceId: String(invoiceId), accessToken: token })
 }

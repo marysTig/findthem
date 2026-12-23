@@ -842,12 +842,18 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
 
   if (rest[0] === 'billing' && rest[1] === 'checkout' && method === 'POST') {
-    throw new ApiError('Billing is not connected yet. No payment has been taken and no plan was changed.', 503, 'pending_configuration', {
-      status: 'pending_configuration',
-      plan: str(payload.plan, 20),
-      message: 'Billing is not connected yet. No payment has been taken and no plan was changed. Add the payment provider credentials to enable checkout.',
-      requiredEnv: PAYMENT_STATUS.missing,
+    const planId = str(payload.plan, 20)
+    if (!PLANS[planId]) throw new ApiError('Unknown plan')
+    const { data: authData } = await supabase.auth.getSession()
+    const token = authData?.session?.access_token || ''
+    const res = await fetch('/api/slickpay/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan: planId, accessToken: token }),
     })
+    const result = await res.json().catch(() => ({}))
+    if (!res.ok) throw new ApiError(result.error || 'The payment request failed. Try again.', res.status)
+    return result
   }
 
   if (rest[0] === 'billing') {

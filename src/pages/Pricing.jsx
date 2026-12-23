@@ -86,9 +86,9 @@ export default function Pricing({ publicPage = false }) {
 
       <div className="alert alert-info public-note">
         <div>
-          <strong>Payment method depends on your country.</strong>
+          <strong>Payment by card with SlickPay.</strong>
           <p className="small">
-            Algeria: bank transfer to our RIB account. Other countries: card or PayPal through Paddle.
+            Pay with your CIB or Edahabia card. The amount is charged in Algerian dinars (DZD).
           </p>
         </div>
       </div>

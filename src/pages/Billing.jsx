@@ -3,58 +3,55 @@ import { api, fmtDate, numberFmt } from '../api.js'
 import { Card, CardHeader, Icon, Spinner, useToast } from '../components.jsx'
 import { PlanCards } from './Pricing.jsx'
 import { useAuth } from '../auth.js'
-import {
-  BANK_TRANSFER,
-  bankTransfer,
-  bankTransferReady,
-  openPaddleCheckout,
-  paddleReady,
-  paymentMethodFor,
-  whatsappReady,
-  whatsappProofLink,
-} from '../lib/payments.js'
+import { slickpayPlans, startSlickPayCheckout, verifySlickPayPayment } from '../lib/payments.js'
 
 export default function Billing() {
   const toast = useToast()
-  const { session, refresh } = useAuth()
-  const user = session?.user
-  const method = paymentMethodFor(user?.country)
+  const { refresh } = useAuth()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [busyPlan, setBusyPlan] = useState('')
+  const [verifying, setVerifying] = useState(false)
 
-  useEffect(() => {
+  const load = () =>
     api('/api/billing')
       .then(setData)
       .catch((err) => setError(err.message))
+
+  useEffect(() => {
+    load()
   }, [])
 
-  const copy = async (value, label) => {
-    try {
-      await navigator.clipboard.writeText(value)
-      toast.push(`${label} copied`, 'success')
-    } catch {
-      toast.push('Copy failed. Select the text and copy it.', 'error')
-    }
-  }
+  // Back from the SlickPay payment page: check the invoice with the server.
+  // The server also receives a webhook, so the plan is applied only once.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('slickpay') !== 'return') return
+    const invoiceId = params.get('invoice_id') || params.get('invoiceId') || ''
+    window.history.replaceState({}, '', '/app/billing')
+    if (!invoiceId) return
+    setVerifying(true)
+    verifySlickPayPayment({ invoiceId })
+      .then((res) => {
+        if (res?.paid) {
+          toast.push(`Payment received. Your ${res.plan} plan is active.`, 'success')
+          refresh().catch(() => {})
+          load()
+        } else {
+          toast.push('Payment not confirmed yet. If you paid, reload this page in a moment.', 'error')
+        }
+      })
+      .catch((err) => toast.push(err.message, 'error'))
+      .finally(() => setVerifying(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const choose = async (planId) => {
     setBusyPlan(planId)
     try {
-      const planName = data?.plans?.find((p) => p.id === planId)?.name || planId
-      await openPaddleCheckout({
-        planId,
-        planName,
-        email: user?.email,
-        userId: user?.id,
-        onCompleted: () => {
-          toast.push('Payment received. Your plan is added after Paddle confirms it.', 'success')
-          refresh().catch(() => {})
-        },
-      })
+      await startSlickPayCheckout({ planId })
     } catch (err) {
       toast.push(err.message, 'error')
-    } finally {
       setBusyPlan('')
     }
   }
@@ -73,6 +70,15 @@ export default function Billing() {
           <p className="muted">Track credits, review usage and change your subscription.</p>
         </div>
       </header>
+
+      {verifying ? (
+        <div className="alert alert-info">
+          <div>
+            <strong>Checking your payment…</strong>
+            <p className="small">We ask SlickPay to confirm the invoice. This takes a few seconds.</p>
+          </div>
+        </div>
+      ) : null}
 
       <div className="grid-2">
         <Card>
@@ -98,159 +104,42 @@ export default function Billing() {
           </div>
         </Card>
 
-        {method === BANK_TRANSFER ? (
-          <Card>
-            <CardHeader title="Payment method" subtitle="Your account country is Algeria, so you pay by bank transfer." />
-            {bankTransferReady ? (
-              <>
-                <dl className="detail-grid single">
-                  {bankTransfer.accountName ? <div><dt>Account name</dt><dd>{bankTransfer.accountName}</dd></div> : null}
-                  {bankTransfer.bankName ? <div><dt>Bank</dt><dd>{bankTransfer.bankName}</dd></div> : null}
-                  <div>
-                    <dt>RIB</dt>
-                    <dd className="mono">
-                      {bankTransfer.rib}{' '}
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy(bankTransfer.rib, 'RIB')}>
-                        Copy
-                      </button>
-                    </dd>
-                  </div>
-                  {bankTransfer.swift ? (
-                    <div>
-                      <dt>SWIFT / BIC</dt>
-                      <dd className="mono">
-                        {bankTransfer.swift}{' '}
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy(bankTransfer.swift, 'SWIFT')}>
-                          Copy
-                        </button>
-                      </dd>
-                    </div>
-                  ) : null}
-                  <div><dt>Currency</dt><dd>{bankTransfer.currency}</dd></div>
-                  {whatsappReady ? (
-                    <div>
-                      <dt>WhatsApp (proof)</dt>
-                      <dd className="mono">
-                        <a href={whatsappProofLink('')} target="_blank" rel="noopener noreferrer">{bankTransfer.whatsapp}</a>{' '}
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy(bankTransfer.whatsapp, 'WhatsApp number')}>
-                          Copy
-                        </button>
-                      </dd>
-                    </div>
-                  ) : null}
-                  <div><dt>Reference</dt><dd className="mono">AF-{String(user?.id || '').slice(0, 8)}</dd></div>
-                </dl>
-                <ol className="small stack gap-8 mt-12">
-                  <li>Transfer the amount of your plan to the RIB account above.</li>
-                  <li>Use your reference in the transfer note.</li>
-                  <li>
-                    Send the payment proof {whatsappReady ? 'on WhatsApp' : `to ${bankTransfer.contactEmail}`}
-                    {whatsappReady ? ` (${bankTransfer.whatsapp})` : ''}.
-                  </li>
-                  <li>We add your plan and credits after the transfer arrives.</li>
-                </ol>
-                {whatsappReady ? (
-                  <a
-                    className="btn btn-primary btn-sm mt-12"
-                    href={whatsappProofLink(`AF-${String(user?.id || '').slice(0, 8)}`)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Send proof on WhatsApp
-                  </a>
-                ) : (
-                  <p className="small muted mt-12">
-                    WhatsApp number not set yet. Send the proof to {bankTransfer.contactEmail}.
-                  </p>
-                )}
-              </>
-            ) : (
-              <div className="alert alert-warn">
-                <div>
-                  <strong>The RIB account is not open yet.</strong>
-                  <p className="small">Send a message to {bankTransfer.contactEmail} to get the bank details.</p>
-                  {whatsappReady ? (
-                    <p className="small">
-                      Or on WhatsApp:{' '}
-                      <a
-                        className="mono"
-                        href={whatsappProofLink('')}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {bankTransfer.whatsapp}
-                      </a>
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            )}
-          </Card>
-        ) : (
-          <Card>
-            <CardHeader title="Payment method" subtitle="Your account country pays by card or PayPal." />
-            <div className={`alert ${paddleReady ? 'alert-success' : 'alert-warn'}`}>
-              <div>
-                <strong>{paddleReady ? 'Card and PayPal are open' : 'Card payment is not open yet'}</strong>
-                <p className="small">
-                  {paddleReady
-                    ? 'Payments are handled by Paddle. The money is charged when you finish the checkout.'
-                    : `Card payment is being set up. Send a message to ${bankTransfer.contactEmail} to pay now.`}
-                </p>
-              </div>
-            </div>
-          </Card>
-        )}
-      </div>
-
-      {method === BANK_TRANSFER ? (
         <Card>
-          <CardHeader
-            title="Choose your plan"
-            subtitle="Send the amount of the plan you want. The price is in US dollars."
-          />
-          <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th>Plan</th><th className="num">Price</th><th className="num">Credits</th><th>Status</th></tr></thead>
-              <tbody>
-                {plans.map((p) => (
-                  <tr key={p.id}>
-                    <td><strong>{p.name}</strong> <span className="muted small">{p.tagline}</span></td>
-                    <td className="num">${p.price}/month</td>
-                    <td className="num">{numberFmt(p.credits)}</td>
-                    <td>{plan.id === p.id ? <span className="pill pill-blue">Your plan</span> : <span className="muted small">Transfer the amount to choose it</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="small muted mt-12">
-            <Icon name="shield" size={14} /> No payment is simulated. Your plan changes only after the transfer arrives.
-          </p>
-        </Card>
-      ) : (
-        <Card>
-          <CardHeader title="Change plan" subtitle="The plan starts after Paddle confirms the payment." />
-          {paddleReady ? (
-            <PlanCards
-              plans={plans}
-              currentPlan={plan.id}
-              onChoose={choose}
-              busyPlan={busyPlan}
-              cta="Pay for"
-            />
-          ) : (
-            <div className="stack gap-12">
-              <button type="button" className="btn btn-primary" disabled>
-                Pay (coming soon)
-              </button>
-              <p className="small muted">
-                Card payment is being set up. No payment is taken and no plan changes until it is ready.
+          <CardHeader title="Payment method" subtitle="Card payment with SlickPay." />
+          <div className="alert alert-success">
+            <div>
+              <strong>Pay with your CIB or Edahabia card</strong>
+              <p className="small">
+                SlickPay handles the payment on its secure page. The amount is charged in Algerian dinars
+                (DZD). Your plan starts as soon as SlickPay confirms the payment.
               </p>
             </div>
-          )}
+          </div>
+          <dl className="detail-grid single mt-12">
+            {plans.map((p) => (
+              <div key={p.id}>
+                <dt>{p.name}</dt>
+                <dd>{numberFmt(slickpayPlans[p.id] || 0)} DZD / month</dd>
+              </div>
+            ))}
+          </dl>
         </Card>
-      )}
+      </div>
+
+      <Card>
+        <CardHeader title="Change plan" subtitle="You are sent to the SlickPay payment page. The plan starts after SlickPay confirms the payment." />
+        <PlanCards
+          plans={plans}
+          currentPlan={plan.id}
+          onChoose={choose}
+          busyPlan={busyPlan}
+          payment={data.payment}
+          cta="Pay for"
+        />
+        <p className="small muted mt-12">
+          <Icon name="shield" size={14} /> No payment is simulated. Your plan changes only after SlickPay confirms the payment.
+        </p>
+      </Card>
 
       <Card>
         <CardHeader title="Credit usage" subtitle="Most recent ledger entries." />

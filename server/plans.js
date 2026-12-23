@@ -58,13 +58,13 @@ export function categoryLabel(key) {
 }
 
 // Payment is only ever "enabled" when a real provider is configured.
-export const REQUIRED_PAYMENT_ENV = ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'APP_ORIGIN']
+export const REQUIRED_PAYMENT_ENV = ['SLICKPAY_PUBLIC_KEY', 'APP_ORIGIN']
 
 export function paymentStatus() {
   const missing = REQUIRED_PAYMENT_ENV.filter((k) => !process.env[k])
   return {
     configured: missing.length === 0,
-    provider: process.env.PAYMENT_PROVIDER || 'stripe',
+    provider: process.env.PAYMENT_PROVIDER || 'slickpay',
     missing,
     note:
       missing.length === 0
