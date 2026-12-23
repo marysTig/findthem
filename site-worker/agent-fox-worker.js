@@ -1,7 +1,6 @@
 // Freebuff Sites worker for the official AGENT FOX site.
 //
-// Root: the presentation + download page (static assets).
-// /app/*: the web app (single-page app), with index.html fallback.
+// Root and /app/*: the web app (single-page app, login required), with index.html fallback.
 // Downloads: the Windows installer lives in the site's R2 bucket (FILES) and is
 // streamed with HTTP Range support so downloads stay resumable.
 
@@ -141,11 +140,6 @@ async function handleUpload(request, env, url) {
   return json({ error: 'unknown upload action' }, 404)
 }
 
-// Top-level app routes. The web app keeps its own routes (/login, /signup…) at
-// the site root, so a direct visit or a refresh must return the app, not the
-// landing page.
-const APP_ROUTES = new Set(['/login', '/signup', '/forgot', '/reset', '/pricing'])
-
 // Google Places proxy: the API key stays on the server as the secret
 // GOOGLE_PLACES_API_KEY, so it never reaches the browser.
 const PLACES_SEARCH_URL = 'https://places.googleapis.com/v1/places:searchText'
@@ -242,17 +236,14 @@ async function serveAsset(request, env, url) {
   // the route. Serve the app shell directly for extension-less app paths.
   // Note: fetching '/app/index.html' is itself answered with a 307 to '/app/',
   // so the shell must be requested by its directory URL '/app/'.
-  const isAppPath =
-    pathname === '/app' || pathname.startsWith('/app/') || APP_ROUTES.has(pathname)
-  if (isAppPath && !hasExtension) {
-    return env.ASSETS.fetch(new Request(new URL('/app/', url), request))
+  if (!hasExtension && pathname !== '/') {
+    return env.ASSETS.fetch(new Request(new URL('/', url), request))
   }
 
   const response = await env.ASSETS.fetch(request)
   if (response.status !== 404) return response
 
-  const fallback = isAppPath ? '/app/' : '/'
-  return env.ASSETS.fetch(new Request(new URL(fallback, url), request))
+  return env.ASSETS.fetch(new Request(new URL('/', url), request))
 }
 
 export default {

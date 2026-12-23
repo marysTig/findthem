@@ -319,6 +319,14 @@ function HomeEntry() {
   return session?.user?.isAdmin ? <Navigate to="/app/admin" replace /> : <DashboardPage />
 }
 
+// The site root opens the dashboard. A visitor must sign in or create an account first.
+function RootEntry() {
+  const { session, loading } = useAuth()
+  if (loading) return <div className="boot"><Spinner label="Loading…" /></div>
+  if (!session?.user) return <Navigate to="/login" replace />
+  return <Navigate to={session.user.isAdmin ? '/app/admin' : '/app'} replace />
+}
+
 function PublicOnly({ children }) {
   const { session, loading } = useAuth()
   if (loading) return <div className="boot"><Spinner label="Loading…" /></div>
@@ -405,6 +413,7 @@ export default function App() {
     <AuthContext.Provider value={value}>
       <ToastProvider>
         <Routes>
+          <Route path="/" element={<RootEntry />} />
           <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
           <Route path="/signup" element={<PublicOnly><SignupPage /></PublicOnly>} />
           <Route path="/forgot" element={<PublicOnly><ForgotPage /></PublicOnly>} />
@@ -427,7 +436,7 @@ export default function App() {
             <Route path="admin" element={<AdminPage />} />
             <Route path="coming-soon" element={<ComingSoonPage />} />
           </Route>
-          <Route path="*" element={<Navigate to="/app" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ToastProvider>
     </AuthContext.Provider>
