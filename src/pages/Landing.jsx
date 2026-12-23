@@ -159,6 +159,27 @@ export default function Landing() {
               </article>
             </div>
 
+            <section className="dash-panel">
+              <header className="dash-panel-head">
+                <h2>
+                  <span className="dash-panel-icon hot"><Icon name="building" size={15} /></span>
+                  Marché algérien
+                </h2>
+                <a href="/app/marche-dz" className="dash-link" onClick={gate('/app/marche-dz')}>
+                  Voir le marché <span aria-hidden="true">→</span>
+                </a>
+              </header>
+              <p className="small muted">
+                Groupes de gros et d'import algériens, avec leur lien de contact.
+              </p>
+              <div className="dash-actions">
+                <a href="/app/marche-dz" className="btn btn-primary btn-sm" onClick={gate('/app/marche-dz')}>
+                  <Icon name="building" size={16} />
+                  Voir le marché algérien
+                </a>
+              </div>
+            </section>
+
             <div className="dash-split">
               <section className="dash-panel">
                 <header className="dash-panel-head">
