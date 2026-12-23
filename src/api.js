@@ -196,7 +196,7 @@ async function createSearch(user, body) {
   const affordableLeads = Math.floor(remaining / CREDITS_PER_LEAD)
 
   if (affordableLeads <= 0) {
-    throw new ApiError(`Not enough lead credits. Each lead costs ${CREDITS_PER_LEAD} credits.`, 402, 'no_credits')
+    throw new ApiError(`Veuillez charger des crédits pour continuer. Chaque lead coûte ${CREDITS_PER_LEAD} crédits.`, 402, 'no_credits')
   }
   if (records.length > affordableLeads) {
     records = records.slice(0, affordableLeads)
@@ -305,7 +305,7 @@ async function createSearch(user, body) {
     })
     if (spendError) {
       if (String(spendError.message).includes('NO_CREDITS')) {
-        throw new ApiError(`Not enough lead credits. Each lead costs ${CREDITS_PER_LEAD} credits.`, 402, 'no_credits')
+        throw new ApiError(`Veuillez charger des crédits pour continuer. Chaque lead coûte ${CREDITS_PER_LEAD} crédits.`, 402, 'no_credits')
       }
       throw new ApiError(spendError.message, 500)
     }

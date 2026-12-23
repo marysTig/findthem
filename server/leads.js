@@ -91,7 +91,7 @@ export function ingestSearch({ user, ctx, result }) {
 
   if (isLive) {
     if (user.credits_remaining <= 0) {
-      throw new HttpError(402, 'You have no lead credits left. Upgrade your plan to keep prospecting.', {
+      throw new HttpError(402, 'Veuillez charger des crédits pour continuer.', {
         code: 'no_credits',
       })
     }
