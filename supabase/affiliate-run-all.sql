@@ -288,6 +288,12 @@ begin
     if found then return to_jsonb(v_order); end if;
   end if;
 
+  -- Quota: limit orders per affiliate in a 24h window.
+  if (select count(*) from public.affiliate_orders
+       where affiliate_id = v_user and created_at > now() - interval '24 hours') >= 50 then
+    raise exception 'ORDER_QUOTA_EXCEEDED';
+  end if;
+
   select * into v_product from public.affiliate_products where id = p_product_id;
   if not found then raise exception 'PRODUCT_NOT_FOUND'; end if;
   if not v_product.is_active then raise exception 'PRODUCT_INACTIVE'; end if;
@@ -323,7 +329,7 @@ begin
     round(v_sell * v_qty + v_fee, 2),
     round((v_sell - v_product.base_price) * v_qty, 2),
     v_name, v_phone, p_wilaya_code, p_commune_id, v_address, v_note,
-    'confirmed', v_key
+    'new', v_key
   )
   on conflict (affiliate_id, idempotency_key) do nothing
   returning * into v_order;
@@ -335,7 +341,7 @@ begin
   end if;
 
   insert into public.affiliate_order_events (order_id, status, changed_by, note)
-  values (v_order.id, 'confirmed', v_user, 'Confirmée à la création');
+  values (v_order.id, 'new', v_user, 'Créée');
 
   return to_jsonb(v_order);
 end;
@@ -400,6 +406,16 @@ begin
   select * into v_order from public.affiliate_orders where id = p_order_id for update;
   if not found then raise exception 'ORDER_NOT_FOUND'; end if;
   if v_order.status = p_status then return to_jsonb(v_order); end if;
+
+  -- Enforce a valid status transition.
+  if not (
+    (v_order.status = 'new' and p_status in ('confirmed', 'cancelled')) or
+    (v_order.status = 'confirmed' and p_status in ('shipped', 'cancelled')) or
+    (v_order.status = 'shipped' and p_status in ('delivered', 'returned')) or
+    (v_order.status = 'delivered' and p_status = 'returned')
+  ) then
+    raise exception 'INVALID_STATUS_TRANSITION';
+  end if;
 
   update public.affiliate_orders
      set status = p_status

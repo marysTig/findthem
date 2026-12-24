@@ -180,6 +180,13 @@ async function createSearch(user, body) {
     throw new ApiError(`Your ${toPlan(user).name} plan does not include advanced filters. Upgrade to Growth to unlock them.`, 403, 'plan_required')
   }
 
+  if (Number(user.credits_remaining ?? 0) < CREDITS_PER_LEAD) {
+    throw new ApiError(`Veuillez charger des crédits pour continuer. Chaque lead coûte ${CREDITS_PER_LEAD} crédits.`, 402, 'no_credits')
+  }
+
+  const { data: sessionData } = await supabase.auth.getSession()
+  const accessToken = sessionData?.session?.access_token || ''
+
   const result = await runSearch({
     country: ctx.country,
     region: ctx.region,
@@ -187,17 +194,14 @@ async function createSearch(user, body) {
     categories: ctx.categories,
     keyword: ctx.customCategory || ctx.keyword,
     limit: ctx.limit,
+    accessToken,
   })
 
   let records = result.records || []
   let truncated = false
 
-  const plan = toPlan(user)
   const remaining = Number(user.credits_remaining ?? 0)
-  // One live lead costs CREDITS_PER_LEAD credits (5). Search only for what the
-  // account can pay, so a short balance never blocks the whole run.
   const affordableLeads = Math.floor(remaining / CREDITS_PER_LEAD)
-
   if (affordableLeads <= 0) {
     throw new ApiError(`Veuillez charger des crédits pour continuer. Chaque lead coûte ${CREDITS_PER_LEAD} crédits.`, 402, 'no_credits')
   }
@@ -205,7 +209,6 @@ async function createSearch(user, body) {
     records = records.slice(0, affordableLeads)
     truncated = true
   }
-  const creditsSpent = records.length * CREDITS_PER_LEAD
 
   const label = searchLabel(ctx)
   const scoringCtx = { categories: ctx.categories, keyword: ctx.keyword, country: ctx.country, region: ctx.region, city: ctx.cities[0] }
@@ -242,77 +245,36 @@ async function createSearch(user, body) {
     }
   })
 
-  const { data: searchRow, error: searchError } = await supabase
-    .from('searches')
-    .insert({
-      user_id: user.id,
-      label,
-      country: ctx.country || null,
-      region: ctx.region || null,
-      cities: ctx.cities,
-      categories: ctx.categories,
-      keyword: ctx.keyword || null,
-      filters,
-      provider: result.provider,
-      mode: result.mode,
-      results_count: scored.length,
-      credits_spent: creditsSpent,
-      notes: result.note || null,
-    })
-    .select('id')
-    .single()
-  if (searchError) throw new ApiError(searchError.message, 500)
-  const searchId = searchRow.id
-
-  if (scored.length) {
-    const { data: businesses, error: upsertError } = await supabase
-      .from('businesses')
-      .upsert(scored.map((s) => s.row), { onConflict: 'source,source_id' })
-      .select('id, source, source_id')
-    if (upsertError) throw new ApiError(upsertError.message, 500)
-
-    const idByKey = new Map((businesses || []).map((b) => [`${b.source}|${b.source_id}`, b.id]))
-    const links = scored
-      .map((s) => {
-        const id = idByKey.get(`${s.record.source}|${s.record.source_id}`)
-        return id ? { search_id: searchId, business_id: id, score: s.score } : null
-      })
-      .filter(Boolean)
-
-    if (links.length) {
-      const { error: linkError } = await supabase.from('search_businesses').upsert(links, { onConflict: 'search_id,business_id' })
-      if (linkError) throw new ApiError(linkError.message, 500)
-
-      // Every lead found by a search goes to "My leads" automatically.
-      // ignoreDuplicates keeps an existing status (contacted, converted, ...).
-      const stamp = new Date().toISOString()
-      const savedRows = links.map((link) => ({
-        user_id: user.id,
-        business_id: link.business_id,
-        status: 'new',
-        created_at: stamp,
-        updated_at: stamp,
-      }))
-      const { error: saveError } = await supabase
-        .from('saved_leads')
-        .upsert(savedRows, { onConflict: 'user_id,business_id', ignoreDuplicates: true })
-      if (saveError) throw new ApiError(saveError.message, 500)
+  const { data: finalized, error: finalizeError } = await supabase.rpc('finalize_search', {
+    p_label: label,
+    p_country: ctx.country || null,
+    p_region: ctx.region || null,
+    p_cities: ctx.cities,
+    p_categories: ctx.categories,
+    p_keyword: ctx.keyword || null,
+    p_filters: filters,
+    p_provider: result.provider,
+    p_mode: result.mode,
+    p_notes: result.note || null,
+    p_businesses: scored.map((s) => s.row),
+  })
+  if (finalizeError) {
+    const errorText = String(finalizeError.message || '')
+    if (errorText.includes('NO_CREDITS')) {
+      throw new ApiError(`Veuillez charger des crédits pour continuer. Chaque lead coûte ${CREDITS_PER_LEAD} crédits.`, 402, 'no_credits')
     }
+    if (errorText.includes('PLAN_EXPIRED')) {
+      throw new ApiError('Votre abonnement a expiré. Renouvelez votre plan pour continuer.', 402, 'plan_expired')
+    }
+    if (errorText.includes('PLAN_LIMIT')) {
+      throw new ApiError('Cette recherche dépasse la limite de votre plan.', 403, 'plan_limit')
+    }
+    throw new ApiError(errorText, 500)
   }
 
-  if (creditsSpent > 0) {
-    const { error: spendError } = await supabase.rpc('spend_credits', {
-      p_amount: creditsSpent,
-      p_reason: `Search credits (${label})`,
-      p_search: searchId,
-    })
-    if (spendError) {
-      if (String(spendError.message).includes('NO_CREDITS')) {
-        throw new ApiError(`Veuillez charger des crédits pour continuer. Chaque lead coûte ${CREDITS_PER_LEAD} crédits.`, 402, 'no_credits')
-      }
-      throw new ApiError(spendError.message, 500)
-    }
-  }
+  const searchId = finalized?.search_id ?? null
+  const creditsSpent = Number(finalized?.credits_spent ?? 0)
+  const resultsCount = Number(finalized?.results_count ?? scored.length)
 
   const fresh = await profile(user)
 
@@ -325,7 +287,7 @@ async function createSearch(user, body) {
     attribution: result.attribution || null,
     creditsSpent,
     truncated,
-    resultsCount: scored.length,
+    resultsCount,
     user: toUser(fresh),
     plan: toPlan(fresh),
     filters,
@@ -599,8 +561,9 @@ const toExportRows = (leads) =>
 
 const csvCell = (value) => {
   let s = value == null ? '' : String(value)
-  // Prevent CSV/Excel formula injection: prefix dangerous leading chars.
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s
+  // Prevent CSV/Excel formula injection, but keep phone numbers such as +213...
+  const phone = /^\+\d[\d\s().-]{5,}$/.test(s)
+  if (/^[=+\-@\t\r]/.test(s) && !phone) s = "'" + s
   return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
@@ -1165,6 +1128,7 @@ const AFFILIATE_ERRORS = {
   NOT_ADMIN: "Action réservée à l'administrateur.",
   INVALID_STATUS: 'Statut invalide.',
   INVALID_STATUS_TRANSITION: 'Transition de statut non autorisée.',
+  ORDER_QUOTA_EXCEEDED: 'Quota de commandes atteint. Réessayez demain.',
   NOTHING_SELECTED: 'Sélectionnez au moins un produit.',
   TOO_MANY_ROWS: 'Trop de lignes en une seule fois.',
   INVALID_ROWS: 'Données invalides.',
@@ -1820,7 +1784,9 @@ export const fmtDA = (n) =>
 
 export function downloadCsv(filename, headers, rows) {
   const cell = (value) => {
-    const s = value == null ? '' : String(value)
+    let s = value == null ? '' : String(value)
+    const phone = /^\+\d[\d\s().-]{5,}$/.test(s)
+    if (/^[=+\-@\t\r]/.test(s) && !phone) s = "'" + s
     return /[",;\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   const body = [headers.map(cell).join(',')]

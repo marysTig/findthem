@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { app, BrowserWindow, Menu, ipcMain, safeStorage, shell } from 'electron'
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -201,7 +202,10 @@ ipcMain.handle('findthem:places-search', async (_event, payload = {}) => {
   try {
     const res = await fetch(PLACES_PROXY_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-agent-fox-client': 'desktop' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(payload.accessToken ? { Authorization: `Bearer ${payload.accessToken}` } : {}),
+      },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(20000),
     })
@@ -258,7 +262,8 @@ ipcMain.handle('findthem:update-check', async () => {
     if (!latest || !path) throw new Error('version file is incomplete')
     const url = path.startsWith('http') ? path : `${OFFICIAL_ORIGIN}${path.startsWith('/') ? '' : '/'}${path}`
     const date = typeof manifest.date === 'string' ? manifest.date : ''
-    return { current, latest, date, available: compareVersions(latest, current) > 0, url }
+    const sha256 = typeof manifest.sha256 === 'string' ? manifest.sha256 : ''
+    return { current, latest, date, available: compareVersions(latest, current) > 0, url, sha256 }
   } catch (err) {
     return { current, latest: current, available: false, error: String(err?.message || err) }
   }
@@ -283,7 +288,12 @@ ipcMain.handle('findthem:update-install', async (event, url) => {
       received += chunk.length
       if (total) event.sender.send('findthem:update-progress', Math.min(99, Math.round((received / total) * 100)))
     }
-    writeFileSync(target, Buffer.concat(parts))
+    const file = Buffer.concat(parts)
+    const actual = createHash('sha256').update(file).digest('hex')
+    if (actual !== expected) {
+      return { ok: false, error: 'Update checksum does not match' }
+    }
+    writeFileSync(target, file)
     event.sender.send('findthem:update-progress', 100)
     spawn(target, [], { detached: true, stdio: 'ignore' }).unref()
     setTimeout(() => app.quit(), 1200)

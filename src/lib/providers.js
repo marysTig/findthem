@@ -63,15 +63,15 @@ function placesProxyBase() {
   return bridge ? `${SITE_ORIGIN}/api/places` : '/api/places'
 }
 
-function placesProxyHeaders() {
-  return bridge ? { 'x-agent-fox-client': 'desktop' } : {}
+function placesProxyHeaders(accessToken) {
+  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
 }
 
 export function placesProxyConfigured() {
   if (bridge?.placesSearch) return Promise.resolve(true)
   if (!proxyPromise) {
     proxyPromise = fetch(`${placesProxyBase()}/status`, {
-      headers: { accept: 'application/json', ...placesProxyHeaders() },
+      headers: { accept: 'application/json' },
     })
       .then((res) => (res.ok ? res.json() : { configured: false }))
       .then((data) => Boolean(data?.configured))
@@ -145,6 +145,7 @@ export async function searchGooglePlaces({
   keyword,
   customCategory,
   limit = 25,
+  accessToken = '',
 }) {
   const token = await googlePlacesKey()
   const viaProxy = !token
@@ -173,7 +174,7 @@ export async function searchGooglePlaces({
         let text
         if (viaProxy && bridge?.placesSearch) {
           // Desktop: the main process calls the official proxy (no CORS limit).
-          const proxied = await bridge.placesSearch(body)
+          const proxied = await bridge.placesSearch({ ...body, accessToken })
           text = proxied?.text || ''
           if (!proxied?.ok) {
             let detail = text || proxied?.error || 'proxy failed'
@@ -186,7 +187,7 @@ export async function searchGooglePlaces({
           }
         } else {
           const headers = viaProxy
-            ? { 'Content-Type': 'application/json', ...placesProxyHeaders() }
+            ? { 'Content-Type': 'application/json', ...placesProxyHeaders(accessToken) }
             : {
                 'Content-Type': 'application/json',
                 'X-Goog-Api-Key': token,
@@ -238,7 +239,7 @@ export async function searchGooglePlaces({
       while (i < toEnrich.length) {
         const r = toEnrich[i++]
         try {
-          const email = await fetchWebsiteEmail(r.website)
+          const email = await fetchWebsiteEmail(r.website, accessToken)
           if (email) r.email = email
         } catch {
           /* ignore */
@@ -260,11 +261,11 @@ export async function searchGooglePlaces({
 }
 
 /** Fetches a public email from a business website via the server proxy. */
-export async function fetchWebsiteEmail(url) {
+export async function fetchWebsiteEmail(url, accessToken = '') {
   const bridge = typeof window !== 'undefined' ? window.findthem : undefined
   const endpoint = bridge ? `${SITE_ORIGIN}/api/website/email` : '/api/website/email'
   const headers = { 'Content-Type': 'application/json' }
-  if (bridge) headers['x-agent-fox-client'] = 'desktop'
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`
   try {
     const res = await fetch(endpoint, {
       method: 'POST',

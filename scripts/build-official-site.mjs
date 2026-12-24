@@ -5,7 +5,8 @@
 // The app is built with base "/" so its assets work from the site root.
 
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -28,10 +29,14 @@ cpSync(APP, OUT, { recursive: true })
 const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 const installer = `AGENT FOX-Setup-${version}.exe`
 const date = new Date().toISOString().slice(0, 10)
+const installerPath = join(ROOT, 'release', installer)
+const sha256 = existsSync(installerPath)
+  ? createHash('sha256').update(readFileSync(installerPath)).digest('hex')
+  : ''
 mkdirSync(join(OUT, 'downloads'), { recursive: true })
 writeFileSync(
   join(OUT, 'downloads', 'version.json'),
-  `${JSON.stringify({ version, date, file: installer, url: `/downloads/${installer}` }, null, 2)}\n`,
+  `${JSON.stringify({ version, date, file: installer, url: `/downloads/${installer}`, sha256 }, null, 2)}\n`,
 )
 console.log(`Version file: ${version} → /downloads/${installer}`)
 

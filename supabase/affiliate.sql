@@ -285,6 +285,12 @@ begin
     if found then return to_jsonb(v_order); end if;
   end if;
 
+  -- Quota: limit orders per affiliate in a 24h window.
+  if (select count(*) from public.affiliate_orders
+       where affiliate_id = v_user and created_at > now() - interval '24 hours') >= 50 then
+    raise exception 'ORDER_QUOTA_EXCEEDED';
+  end if;
+
   select * into v_product from public.affiliate_products where id = p_product_id;
   if not found then raise exception 'PRODUCT_NOT_FOUND'; end if;
   if not v_product.is_active then raise exception 'PRODUCT_INACTIVE'; end if;

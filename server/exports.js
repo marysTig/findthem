@@ -42,7 +42,8 @@ export function toRows(leads) {
 
 function csvCell(value) {
   let s = value == null ? '' : String(value)
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s
+  const phone = /^\+\d[\d\s().-]{5,}$/.test(s)
+  if (/^[=+\-@\t\r]/.test(s) && !phone) s = "'" + s
   return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 

@@ -29,7 +29,7 @@ export default function Profile() {
   const runUpdate = async () => {
     if (!update?.url) return
     setUpdating(true)
-    const result = await installUpdate(update.url)
+    const result = await installUpdate(update.url, update.sha256)
     if (result?.ok) {
       setUpdate(null)
     } else {

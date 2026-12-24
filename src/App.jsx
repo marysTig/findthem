@@ -170,7 +170,7 @@ function AppLayout() {
     if (!update?.url || updating !== null) return
     setUpdating(0)
     const off = onUpdateProgress((percent) => setUpdating(percent))
-    const result = await installUpdate(update.url)
+    const result = await installUpdate(update.url, update.sha256)
     off()
     if (result?.ok) setUpdate(null)
     else setUpdating(null)

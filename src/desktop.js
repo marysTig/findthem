@@ -59,8 +59,10 @@ export function checkUpdate() {
 }
 
 /** Downloads and starts the new installer, then the app quits. */
-export function installUpdate(url) {
-  return bridge?.updateInstall ? bridge.updateInstall(url) : Promise.resolve({ ok: false, error: 'Needs the desktop app' })
+export function installUpdate(url, sha256) {
+  return bridge?.updateInstall
+    ? bridge.updateInstall({ url, sha256 })
+    : Promise.resolve({ ok: false, error: 'Needs the desktop app' })
 }
 
 /** Formats the release date (YYYY-MM-DD) for the update button. */

@@ -159,6 +159,67 @@ const PLACES_FIELDS = [
   'primaryTypeDisplayName',
 ].map((f) => `places.${f}`).join(',')
 
+const rateBuckets = new Map()
+function rateLimit(key, limit, windowMs) {
+  const now = Date.now()
+  const bucket = (rateBuckets.get(key) || []).filter((t) => now - t < windowMs)
+  if (bucket.length >= limit) {
+    rateBuckets.set(key, bucket)
+    return false
+  }
+  bucket.push(now)
+  rateBuckets.set(key, bucket)
+  if (rateBuckets.size > 5000) rateBuckets.clear()
+  return true
+}
+
+function isPrivateHost(host) {
+  const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '')
+  if (!h || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return true
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) {
+    const p = h.split('.').map(Number)
+    if (p[0] === 0 || p[0] === 10 || p[0] === 127) return true
+    if (p[0] === 192 && p[1] === 168) return true
+    if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return true
+    if (p[0] === 169 && p[1] === 254) return true
+  }
+  if (h === '::1' || h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe80')) return true
+  return false
+}
+
+async function requireUser(request, env) {
+  const auth = request.headers.get('authorization') || ''
+  const token = auth.replace(/^Bearer\s+/i, '').trim()
+  if (!token) return null
+  const user = await userFromToken(env, token)
+  return user?.id ? user : null
+}
+
+async function fetchLimited(startUrl, maxBytes) {
+  let current = startUrl
+  for (let hop = 0; hop <= 2; hop += 1) {
+    let parsed
+    try { parsed = new URL(current) } catch { return null }
+    if (!/^https?:$/.test(parsed.protocol) || isPrivateHost(parsed.hostname)) return null
+    const res = await fetch(current, { redirect: 'manual', signal: AbortSignal.timeout(8000) })
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('location')
+      if (!loc) return null
+      let next
+      try { next = new URL(loc, current) } catch { return null }
+      if (next.hostname !== parsed.hostname) return null
+      current = next.href
+      continue
+    }
+    if (!res.ok) return null
+    const declared = Number(res.headers.get('content-length') || 0)
+    if (declared > maxBytes) return null
+    const body = await res.text()
+    return body.slice(0, maxBytes)
+  }
+  return null
+}
+
 function sameOrigin(request, url) {
   const origin = request.headers.get('origin')
   if (origin) {
@@ -181,33 +242,38 @@ function sameOrigin(request, url) {
 
 async function handleWebsiteEmail(request, env, url) {
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-  if (!sameOrigin(request, url) && request.headers.get('x-agent-fox-client') !== 'desktop') {
-    return json({ error: 'forbidden' }, 403);
-  }
+  const user = await requireUser(request, env);
+  if (!user) return json({ error: 'Authentication required' }, 401);
+  if (!rateLimit('webmail:' + user.id, 60, 60000)) return json({ error: 'rate limit exceeded' }, 429);
+
+  const raw = await request.text();
+  if (raw.length > 4000) return json({ error: 'request too large' }, 413);
   let input;
-  try { input = await request.json(); } catch { return json({ error: 'invalid JSON' }, 400); }
+  try { input = JSON.parse(raw || '{}'); } catch { return json({ error: 'invalid JSON' }, 400); }
   const rawUrl = String(input?.url || '').trim();
   let parsed;
   try { parsed = new URL(rawUrl); } catch { return json({ email: null }); }
   if (!/^https?:$/.test(parsed.protocol)) return json({ email: null });
+  if (isPrivateHost(parsed.hostname)) return json({ email: null });
 
   const host = parsed.hostname;
   const candidates = [parsed.href];
   try { candidates.push(new URL('/contact', parsed.origin).href); } catch {}
   try { candidates.push(new URL('/contact-us', parsed.origin).href); } catch {}
 
+  const MAX_BYTES = 512 * 1024;
   const emailRe = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
   const mailtoEmails = [];
   const regexEmails = [];
   for (const u of candidates) {
     try {
-      const res = await fetch(u, { signal: AbortSignal.timeout(8000), redirect: 'follow' });
-      if (!res.ok) continue;
-      const html = await res.text();
+      const html = await fetchLimited(u, MAX_BYTES);
+      if (!html) continue;
       const mailtoRe = /mailto:([^"'\s<>?]+)/gi;
       let m;
       while ((m = mailtoRe.exec(html)) !== null) {
-        const e = decodeURIComponent(m[1].split('?')[0]).trim().toLowerCase();
+        let e = '';
+        try { e = decodeURIComponent(m[1].split('?')[0]).trim().toLowerCase(); } catch { continue; }
         emailRe.lastIndex = 0;
         if (emailRe.test(e)) mailtoEmails.push(e);
         emailRe.lastIndex = 0;
@@ -248,10 +314,23 @@ async function handlePlaces(request, env, url) {
   if (request.method !== 'POST') {
     return json({ error: 'method not allowed' }, 405)
   }
-  if (!sameOrigin(request, url) && request.headers.get('x-agent-fox-client') !== 'desktop') {
-    return json({ error: 'forbidden' }, 403)
-  }
+  const user = await requireUser(request, env)
+  if (!user) return json({ error: 'Authentication required' }, 401)
+  if (!rateLimit('places:' + user.id, 60, 60000)) return json({ error: 'rate limit exceeded' }, 429)
   if (!env.GOOGLE_PLACES_API_KEY) return json({ error: 'places_not_configured' }, 503)
+
+  // Credits are debited atomically on the server in finalize_search. Here we
+  // only require that the account can still pay at least one lead.
+  const credits = await supabaseRest(
+    env,
+    `/profiles?select=credits_remaining&id=eq.${encodeURIComponent(user.id)}&limit=1`,
+  )
+  if (!credits.ok || !Array.isArray(credits.data) || credits.data.length === 0) {
+    return json({ error: 'profile_not_found' }, 404)
+  }
+  if (Number(credits.data[0].credits_remaining) < 5) {
+    return json({ error: 'no_credits' }, 402)
+  }
 
   const raw = await request.text()
   if (raw.length > 4000) return json({ error: 'request too large' }, 413)
@@ -357,45 +436,26 @@ async function slickpayFetch(env, path, options = {}) {
   return { ok: res.ok, status: res.status, data }
 }
 
-// Applies a paid invoice to the user account. Safe to call more than once:
-// the invoice number is written in the ledger and checked before any change.
+// Applies a paid invoice to the user account through one SQL function.
+// The invoice_id is unique in slickpay_invoices, so a replay adds nothing.
 async function applyPaidInvoice(env, invoiceId, userId, planId) {
   const plan = SLICKPAY_PLANS[planId]
   if (!plan || !userId) return { ok: false, reason: 'bad_invoice_meta' }
   const reason = `Plan ${plan.name} activé (SlickPay #${invoiceId})`
-  const existing = await supabaseRest(
-    env,
-    `/credit_ledger?select=id&user_id=eq.${encodeURIComponent(userId)}&reason=eq.${encodeURIComponent(reason)}&limit=1`,
-  )
-  if (!existing.ok) return { ok: false, reason: 'database_error' }
-  if (Array.isArray(existing.data) && existing.data.length > 0) return { ok: true, already: true, plan: planId }
-
-  const profile = await supabaseRest(
-    env,
-    `/profiles?select=id,credits_remaining&id=eq.${encodeURIComponent(userId)}&limit=1`,
-  )
-  if (!profile.ok || !Array.isArray(profile.data) || profile.data.length === 0) {
-    return { ok: false, reason: 'user_not_found' }
-  }
-  const previous = Number(profile.data[0].credits_remaining) || 0
-  const newBalance = previous + plan.credits
-  const delta = plan.credits
-
-  const patch = await supabaseRest(env, `/profiles?id=eq.${encodeURIComponent(userId)}`, {
-    method: 'PATCH',
-    headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({ plan: planId, plan_status: 'active', credits_remaining: newBalance, trial_ends_at: new Date(Date.now() + 30 * 86400000).toISOString() }),
+  const applied = await supabaseRest(env, '/rpc/apply_paid_invoice', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({
+      p_invoice_id: String(invoiceId),
+      p_user_id: String(userId),
+      p_plan: planId,
+      p_credits: plan.credits,
+      p_reason: reason,
+    }),
   })
-  if (!patch.ok) return { ok: false, reason: 'database_error' }
-
-  if (delta !== 0) {
-    await supabaseRest(env, '/credit_ledger', {
-      method: 'POST',
-      headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({ user_id: userId, delta, reason }),
-    })
-  }
-  return { ok: true, plan: planId }
+  if (!applied.ok) return { ok: false, reason: 'database_error' }
+  const result = Array.isArray(applied.data) ? applied.data[0] : applied.data
+  return { ok: true, already: Boolean(result?.already), plan: planId }
 }
 
 // Checks the invoice with SlickPay, then applies the plan when it is paid.
@@ -492,6 +552,17 @@ async function handleSlickPay(request, env, url) {
   return json({ error: 'not found' }, 404)
 }
 
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://dbazjkhjnljyonuywscb.supabase.co wss://dbazjkhjnljyonuywscb.supabase.co https://places.googleapis.com https://prodapi.slick-pay.com; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+
+function withSecurityHeaders(response) {
+  const headers = new Headers(response.headers)
+  headers.set('Content-Security-Policy', CSP)
+  headers.set('X-Content-Type-Options', 'nosniff')
+  headers.set('X-Frame-Options', 'DENY')
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}
+
 async function serveAsset(request, env, url) {
   const pathname = url.pathname
   const last = pathname.split('/').pop() || ''
@@ -503,13 +574,13 @@ async function serveAsset(request, env, url) {
   // Note: fetching '/app/index.html' is itself answered with a 307 to '/app/',
   // so the shell must be requested by its directory URL '/app/'.
   if (!hasExtension && pathname !== '/') {
-    return env.ASSETS.fetch(new Request(new URL('/', url), request))
+    return withSecurityHeaders(await env.ASSETS.fetch(new Request(new URL('/', url), request)))
   }
 
   const response = await env.ASSETS.fetch(request)
-  if (response.status !== 404) return response
+  if (response.status !== 404) return withSecurityHeaders(response)
 
-  return env.ASSETS.fetch(new Request(new URL('/', url), request))
+  return withSecurityHeaders(await env.ASSETS.fetch(new Request(new URL('/', url), request)))
 }
 
 export default {

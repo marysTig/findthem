@@ -217,7 +217,9 @@ export function buildProductRows(text) {
 /** Rapport CSV téléchargeable des lignes ignorées. */
 export function errorsCsv(errors) {
   const escape = (v) => {
-    const s = v == null ? '' : String(v)
+    let s = v == null ? '' : String(v)
+    const phone = /^\+\d[\d\s().-]{5,}$/.test(s)
+    if (/^[=+\-@\t\r]/.test(s) && !phone) s = "'" + s
     return /[";\n\r,]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   const lines = [['ligne', 'sawa9ly_id', 'nom', 'raison'].map(escape).join(',')]
