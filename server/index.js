@@ -176,8 +176,7 @@ async function forgotPassword(req) {
     run('UPDATE users SET reset_token_hash = ?, reset_expires_at = ? WHERE id = ?', [
       sha256(token), new Date(Date.now() + 3600000).toISOString(), user.id,
     ])
-    // No email provider is connected, so the token cannot be mailed yet.
-    if (!smtpConfigured) resetUrl = `/reset?token=${token}`
+    // Never return the reset link to the caller; it must be delivered out of band.
   }
 
   return json({

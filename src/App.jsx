@@ -19,6 +19,7 @@ import ProfilePage from './pages/Profile.jsx'
 import PricingPage from './pages/Pricing.jsx'
 import AdminPage from './pages/Admin.jsx'
 import AffiliateCatalogPage from './pages/affiliate/Catalog.jsx'
+import AffiliateFormationPage from './pages/affiliate/Formation.jsx'
 import AffiliateProductPage from './pages/affiliate/Product.jsx'
 import AffiliateOrdersPage from './pages/affiliate/Orders.jsx'
 import ComingSoonPage from './pages/ComingSoon.jsx'
@@ -40,7 +41,7 @@ const NAV = [
     children: [
       { to: '/app/affiliate', label: 'Catalogue produits' },
       { to: '/app/affiliate/orders', label: 'Mes commandes' },
-      { to: '/app/coming-soon?title=Formation+affiliate', label: 'Formation affiliate' },
+      { to: '/app/affiliate/formation', label: 'Formation affiliate' },
     ],
   },
   {
@@ -432,6 +433,7 @@ export default function App() {
             <Route path="billing" element={<BillingPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route path="affiliate" element={<AffiliateCatalogPage />} />
+            <Route path="affiliate/formation" element={<AffiliateFormationPage />} />
             <Route path="affiliate/orders" element={<AffiliateOrdersPage />} />
             <Route path="affiliate/p/:id" element={<AffiliateProductPage />} />
             <Route path="marche-dz" element={<MarcheDzPage />} />

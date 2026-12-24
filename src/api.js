@@ -91,7 +91,7 @@ async function profile(user) {
       full_name: user.user_metadata?.full_name || String(user.email || '').split('@')[0],
       company: user.user_metadata?.company || null,
       country: user.user_metadata?.country || null,
-      plan: 'pro',
+      plan: 'starter',
       plan_status: 'trial',
       trial_ends_at: new Date(Date.now() + 14 * 86400000).toISOString(),
       credits_remaining: SIGNUP_CREDITS,
@@ -126,6 +126,9 @@ function leadFrom(b, score) {
     qualityScore: score ?? b.quality_score ?? 0,
     qualityBand: scoreBand(score ?? b.quality_score ?? 0),
     scoreBreakdown: Array.isArray(b.score_breakdown) ? b.score_breakdown : [],
+    rating: (typeof b.raw_json === 'object' && b.raw_json) ? (b.raw_json.rating ?? null) : null,
+    reviewCount: (typeof b.raw_json === 'object' && b.raw_json) ? (b.raw_json.userRatingCount ?? null) : null,
+    businessStatus: (typeof b.raw_json === 'object' && b.raw_json) ? (b.raw_json.businessStatus ?? null) : null,
     lastVerifiedAt: b.last_verified_at,
     firstSeenAt: b.first_seen_at,
     isDemo: b.source === 'demo',
@@ -559,9 +562,16 @@ const COLUMNS = [
   ['phone', 'Public business phone'],
   ['email', 'Public business email'],
   ['website', 'Website'],
+  ['rating', 'Rating (Google)'],
+  ['reviewCount', 'Review count'],
+  ['businessStatus', 'Business status'],
+  ['latitude', 'Latitude'],
+  ['longitude', 'Longitude'],
   ['verification', 'Verification status'],
   ['score', 'Lead quality score'],
   ['verified', 'Date last verified'],
+  ['source', 'Source'],
+  ['sourceUrl', 'Source URL'],
 ]
 
 const toExportRows = (leads) =>
@@ -575,13 +585,22 @@ const toExportRows = (leads) =>
     phone: l.phone || '',
     email: l.email || '',
     website: l.website || '',
+    rating: l.rating ?? '',
+    reviewCount: l.reviewCount ?? '',
+    businessStatus: l.businessStatus || '',
+    latitude: l.latitude ?? '',
+    longitude: l.longitude ?? '',
     verification: l.verificationStatus || 'unverified',
     score: l.qualityScore ?? 0,
     verified: l.lastVerifiedAt ? String(l.lastVerifiedAt).slice(0, 10) : '',
+    source: l.sourceLabel || l.source || '',
+    sourceUrl: l.sourceUrl || '',
   }))
 
 const csvCell = (value) => {
-  const s = value == null ? '' : String(value)
+  let s = value == null ? '' : String(value)
+  // Prevent CSV/Excel formula injection: prefix dangerous leading chars.
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s
   return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
@@ -995,12 +1014,34 @@ export async function downloadExport(payload) {
 
   let blob
   if (format === 'xlsx') {
+    const headers = COLUMNS.map(([, header]) => header)
     const data = rows.map((r) => Object.fromEntries(COLUMNS.map(([key, header]) => [header, r[key]])))
-    const sheet = XLSX.utils.json_to_sheet(data, { header: COLUMNS.map(([, header]) => header) })
-    sheet['!cols'] = COLUMNS.map(([, header]) => ({ wch: Math.min(Math.max(header.length + 4, 14), 42) }))
+    const sheet = XLSX.utils.json_to_sheet(data, { header: headers })
+    // Column widths based on content.
+    const widths = COLUMNS.map(([key, header]) => {
+      let max = header.length
+      for (const r of rows) {
+        const v = r[key]
+        const len = v == null ? 0 : String(v).length
+        if (len > max) max = len
+      }
+      return { wch: Math.min(Math.max(max + 2, 12), 48) }
+    })
+    sheet['!cols'] = widths
+    // Freeze the header row and enable autofilter.
+    sheet['!freeze'] = { xSplit: 0, ySplit: 1 }
+    sheet['!view'] = [{ state: 'frozen', ySplit: 1, xSplit: 0 }]
+    const lastCol = XLSX.utils.encode_col(headers.length - 1)
+    sheet['!autofilter'] = { ref: `A1:${lastCol}${rows.length + 1}` }
     const book = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(book, sheet, 'Leads')
-    const bytes = XLSX.write(book, { type: 'array', bookType: 'xlsx' })
+    // Bold header row.
+    const headerStyle = { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: '2563EB' } } }
+    for (let c = 0; c < headers.length; c++) {
+      const cellRef = XLSX.utils.encode_cell({ r: 0, c })
+      if (sheet[cellRef]) sheet[cellRef].s = headerStyle
+    }
+    const bytes = XLSX.write(book, { type: 'array', bookType: 'xlsx', cellStyles: true })
     blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
   } else {
     const header = COLUMNS.map(([, h]) => csvCell(h)).join(',')
@@ -1123,6 +1164,7 @@ const AFFILIATE_ERRORS = {
   ORDER_NOT_CANCELLABLE: 'Seule une commande « nouvelle » peut être annulée.',
   NOT_ADMIN: "Action réservée à l'administrateur.",
   INVALID_STATUS: 'Statut invalide.',
+  INVALID_STATUS_TRANSITION: 'Transition de statut non autorisée.',
   NOTHING_SELECTED: 'Sélectionnez au moins un produit.',
   TOO_MANY_ROWS: 'Trop de lignes en une seule fois.',
   INVALID_ROWS: 'Données invalides.',

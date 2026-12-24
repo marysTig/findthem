@@ -87,7 +87,7 @@ export default function Billing() {
             <div className="row between">
               <div>
                 <strong className="plan-name">{plan.name}</strong>
-                <p className="small muted">${plan.price}/month · {numberFmt(plan.credits)} credits included</p>
+                <p className="small muted">{numberFmt(slickpayPlans[plan.id] || 0)} DZD / month · {numberFmt(plan.credits)} credits included</p>
               </div>
               <span className={`pill ${plan.status === 'active' ? 'pill-green' : 'pill-amber'}`}>
                 {plan.status === 'active' ? 'Active' : 'Trial'}
@@ -96,7 +96,7 @@ export default function Billing() {
             <div className="stat-inline">
               <div><span className="muted small">Remaining credits</span><strong>{numberFmt(credits.remaining)}</strong></div>
               <div><span className="muted small">Included</span><strong>{numberFmt(credits.included)}</strong></div>
-              <div><span className="muted small">Trial ends</span><strong>{subscription?.current_period_end ? fmtDate(subscription.current_period_end) : '—'}</strong></div>
+              <div><span className="muted small">{plan.status === 'active' ? 'Period ends' : 'Trial ends'}</span><strong>{subscription?.current_period_end ? fmtDate(subscription.current_period_end) : '—'}</strong></div>
             </div>
             <div className="progress">
               <span style={{ width: `${Math.min(100, Math.max(0, (credits.remaining / Math.max(credits.included, 1)) * 100))}%` }} />

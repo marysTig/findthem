@@ -21,7 +21,7 @@ begin
     coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)),
     new.raw_user_meta_data->>'company',
     new.raw_user_meta_data->>'country',
-    coalesce(new.raw_user_meta_data->>'plan', 'pro'),
+    coalesce(new.raw_user_meta_data->>'plan', 'starter'),
     'trial',
     now() + interval '14 days',
     10,

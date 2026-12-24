@@ -51,13 +51,7 @@ export default function Reset() {
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!alive) return
-      if (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && session)) setStatus('ready')
-    })
-
-    // Give the client a moment to read the token from the URL.
-    supabase.auth.getSession().then(({ data }) => {
-      if (!alive) return
-      if (data?.session) setStatus('ready')
+      if (event === 'PASSWORD_RECOVERY') setStatus('ready')
     })
 
     const timer = setTimeout(() => {

@@ -87,7 +87,7 @@ async function serveInstaller(request, env, key = INSTALLER_KEY, name = INSTALLE
 
   if (request.method === 'HEAD') return new Response(null, { status, headers })
 
-  const object = await env.FILES.get(INSTALLER_KEY, { range: { offset: start, length } })
+  const object = await env.FILES.get(key, { range: { offset: start, length } })
   if (!object) return new Response('Installer not uploaded yet', { status: 404 })
 
   return new Response(object.body, { status, headers })
@@ -179,6 +179,68 @@ function sameOrigin(request, url) {
   return false
 }
 
+async function handleWebsiteEmail(request, env, url) {
+  if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+  if (!sameOrigin(request, url) && request.headers.get('x-agent-fox-client') !== 'desktop') {
+    return json({ error: 'forbidden' }, 403);
+  }
+  let input;
+  try { input = await request.json(); } catch { return json({ error: 'invalid JSON' }, 400); }
+  const rawUrl = String(input?.url || '').trim();
+  let parsed;
+  try { parsed = new URL(rawUrl); } catch { return json({ email: null }); }
+  if (!/^https?:$/.test(parsed.protocol)) return json({ email: null });
+
+  const host = parsed.hostname;
+  const candidates = [parsed.href];
+  try { candidates.push(new URL('/contact', parsed.origin).href); } catch {}
+  try { candidates.push(new URL('/contact-us', parsed.origin).href); } catch {}
+
+  const emailRe = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+  const mailtoEmails = [];
+  const regexEmails = [];
+  for (const u of candidates) {
+    try {
+      const res = await fetch(u, { signal: AbortSignal.timeout(8000), redirect: 'follow' });
+      if (!res.ok) continue;
+      const html = await res.text();
+      const mailtoRe = /mailto:([^"'\s<>?]+)/gi;
+      let m;
+      while ((m = mailtoRe.exec(html)) !== null) {
+        const e = decodeURIComponent(m[1].split('?')[0]).trim().toLowerCase();
+        emailRe.lastIndex = 0;
+        if (emailRe.test(e)) mailtoEmails.push(e);
+        emailRe.lastIndex = 0;
+      }
+      const matches = html.match(emailRe) || [];
+      for (const e of matches) regexEmails.push(e.toLowerCase());
+    } catch {}
+    if (mailtoEmails.length) break;
+  }
+
+  const hostDomain = host.replace(/^www\./, '');
+  const isPlaceholder = (e) => /example\.(com|org)|test@|noreply@|no-reply@|sentry\.io/i.test(e);
+  let chosen = null;
+  for (const e of mailtoEmails) {
+    const domain = e.split('@')[1] || '';
+    if ((domain === hostDomain || domain.endsWith('.' + hostDomain)) && !isPlaceholder(e)) { chosen = e; break; }
+  }
+  if (!chosen) {
+    for (const e of mailtoEmails) {
+      if (!isPlaceholder(e)) { chosen = e; break; }
+    }
+  }
+  if (!chosen) {
+    for (const e of regexEmails) {
+      const domain = e.split('@')[1] || '';
+      if ((domain === hostDomain || domain.endsWith('.' + hostDomain)) && !isPlaceholder(e)) { chosen = e; break; }
+    }
+  }
+
+  if (chosen && isPlaceholder(chosen)) chosen = null;
+
+  return json({ email: chosen });
+}
 async function handlePlaces(request, env, url) {
   if (url.pathname === '/api/places/status') {
     return json({ configured: Boolean(env.GOOGLE_PLACES_API_KEY) })
@@ -316,12 +378,13 @@ async function applyPaidInvoice(env, invoiceId, userId, planId) {
     return { ok: false, reason: 'user_not_found' }
   }
   const previous = Number(profile.data[0].credits_remaining) || 0
-  const delta = plan.credits - previous
+  const newBalance = previous + plan.credits
+  const delta = plan.credits
 
   const patch = await supabaseRest(env, `/profiles?id=eq.${encodeURIComponent(userId)}`, {
     method: 'PATCH',
     headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({ plan: planId, plan_status: 'active', credits_remaining: plan.credits }),
+    body: JSON.stringify({ plan: planId, plan_status: 'active', credits_remaining: newBalance, trial_ends_at: new Date(Date.now() + 30 * 86400000).toISOString() }),
   })
   if (!patch.ok) return { ok: false, reason: 'database_error' }
 
@@ -476,6 +539,10 @@ export default {
 
     if (url.pathname === '/api/places/search' || url.pathname === '/api/places/status') {
       return handlePlaces(request, env, url)
+    }
+
+    if (url.pathname === '/api/website/email') {
+      return handleWebsiteEmail(request, env, url)
     }
 
     if (

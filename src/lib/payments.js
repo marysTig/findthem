@@ -10,7 +10,7 @@ import { supabase } from '../supabase.js'
 
 export const SLICKPAY = 'slickpay'
 
-/** Prices shown next to the USD price, in DZD (same values as the server). */
+/** Plan prices in DZD (same values as the server). */
 export const slickpayPlans = {
   starter: 5000,
   growth: 10000,

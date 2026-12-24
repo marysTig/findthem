@@ -5,8 +5,11 @@
 
 grant usage on schema public to anon, authenticated;
 
+grant select, insert on
+  public.profiles
+  to authenticated;
+
 grant select, insert, update, delete on
-  public.profiles,
   public.businesses,
   public.searches,
   public.search_businesses,

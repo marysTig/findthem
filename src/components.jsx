@@ -1,6 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api, fmtDate, fmtDateTime } from './api.js'
 
+export function safeHost(url) {
+  try {
+    return new URL(url).hostname || url
+  } catch {
+    return url
+  }
+}
+
 /* ─── icons ─────────────────────────────────────────────────────────────── */
 
 const ICONS = {
@@ -348,7 +356,7 @@ export function LeadDrawer({ leadId, onClose, onChanged }) {
                 <dt>Website</dt>
                 <dd>
                   {lead.website ? (
-                    <a href={lead.website} target="_blank" rel="noreferrer noopener">{new URL(lead.website).hostname}</a>
+                    <a href={lead.website} target="_blank" rel="noreferrer noopener">{safeHost(lead.website)}</a>
                   ) : <span className="muted">Not published</span>}
                 </dd>
               </div>

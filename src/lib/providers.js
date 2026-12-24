@@ -229,6 +229,25 @@ export async function searchGooglePlaces({
     throw new Error(`Google Places query failed (${failures.join('; ')})`)
   }
 
+  // Enrich missing emails from the business website. Only published emails are
+  // stored; nothing is invented. Failures are ignored so search never breaks.
+  const toEnrich = records.filter((r) => r.website && !r.email)
+  if (toEnrich.length) {
+    let i = 0
+    const workers = Array.from({ length: Math.min(4, toEnrich.length) }, async () => {
+      while (i < toEnrich.length) {
+        const r = toEnrich[i++]
+        try {
+          const email = await fetchWebsiteEmail(r.website)
+          if (email) r.email = email
+        } catch {
+          /* ignore */
+        }
+      }
+    })
+    await Promise.all(workers)
+  }
+
   return {
     provider: 'google_places',
     mode: 'live',
@@ -237,6 +256,27 @@ export async function searchGooglePlaces({
       ? `Live data. ${records.length} business record(s) found for “${place}”.`
       : `No business found for “${place}”. Try another category, a larger city or a keyword.`,
     attribution: '',
+  }
+}
+
+/** Fetches a public email from a business website via the server proxy. */
+export async function fetchWebsiteEmail(url) {
+  const bridge = typeof window !== 'undefined' ? window.findthem : undefined
+  const endpoint = bridge ? `${SITE_ORIGIN}/api/website/email` : '/api/website/email'
+  const headers = { 'Content-Type': 'application/json' }
+  if (bridge) headers['x-agent-fox-client'] = 'desktop'
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ url }),
+      signal: AbortSignal.timeout(15000),
+    })
+    if (!res.ok) return null
+    const data = await res.json().catch(() => ({}))
+    return data?.email || null
+  } catch {
+    return null
   }
 }
 

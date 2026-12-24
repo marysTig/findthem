@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../api.js'
+import { api, numberFmt } from '../api.js'
 import { useAuth } from '../auth.js'
 import { Icon, Spinner } from '../components.jsx'
 import logo from '../logo.png'
+import { slickpayPlans } from '../lib/payments.js'
 
 export function PlanCards({ plans, currentPlan, onChoose, busyPlan, payment, cta = 'Choose' }) {
   return (
@@ -16,8 +17,8 @@ export function PlanCards({ plans, currentPlan, onChoose, busyPlan, payment, cta
             <h3>{plan.name}</h3>
             <p className="muted small">{plan.tagline}</p>
             <div className="plan-price">
-              <strong>${plan.price}</strong>
-              <span className="muted">/month</span>
+              <strong>{numberFmt(slickpayPlans[plan.id] || 0)}</strong>
+              <span className="muted">DZD / month</span>
             </div>
             <ul className="plan-features">
               {plan.features.map((f) => (

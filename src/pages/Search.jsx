@@ -275,6 +275,7 @@ export default function SearchPage() {
         </div>
         <div className="row gap-8">
           <span className="pill pill-blue"><Icon name="spark" size={14} /> {session?.user?.creditsRemaining ?? 0} credits</span>
+          <Link to="/app/billing" className="btn btn-primary btn-sm">Get more credits</Link>
         </div>
       </header>
 
@@ -503,7 +504,7 @@ export default function SearchPage() {
               <p className="muted small">{blocked.message}</p>
             </div>
             <div className="row gap-8">
-              <Link className="btn btn-primary" to="/app/billing">View plans</Link>
+              <Link className="btn btn-primary" to="/app/billing">Get more credits</Link>
               <button className="btn btn-ghost" onClick={() => setBlocked(null)}>Dismiss</button>
             </div>
           </div>

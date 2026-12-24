@@ -178,8 +178,14 @@ ipcMain.handle('findthem:place-details', async (_event, payload = {}) => {
     const { placeDetails } = await import('../server/providers/googlePlaces.js')
     return placeDetails({ placeId: payload.sourceId, apiKey: placesKey() })
   }
+  const url = String(payload.sourceUrl || '')
+  let parsed
+  try { parsed = new URL(url) } catch { throw new Error('Invalid source URL') }
+  const host = parsed.hostname.toLowerCase()
+  const allowed = (host === 'www.google.com' || host === 'maps.google.com') && parsed.pathname.startsWith('/maps')
+  if (!allowed || parsed.protocol !== 'https:') throw new Error('Source URL not allowed')
   const { placeDetails } = await import('../server/providers/googleMaps.js')
-  return placeDetails({ url: payload.sourceUrl })
+  return placeDetails({ url })
 })
 
 // No key on this computer: the official site runs the Google Places call for us.
