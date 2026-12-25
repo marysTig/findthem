@@ -246,10 +246,10 @@ export default function Landing() {
                 <div className="plan-summary">
                   <div className="row between">
                     <div>
-                      <strong className="plan-name">Trial</strong>
-                      <p className="small muted">Sign in to see your own plan and credits.</p>
+                      <strong className="plan-name">Base</strong>
+                      <p className="small muted">Free base plan with 10 credits. Sign in to see your own plan and credits.</p>
                     </div>
-                    <span className="pill pill-amber">Trial</span>
+                    <span className="pill pill-green">Free</span>
                   </div>
                   <a href="/app/billing" className="btn btn-secondary btn-sm" onClick={gate('/app/billing')}>
                     View plans

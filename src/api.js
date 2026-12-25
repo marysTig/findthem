@@ -1,8 +1,8 @@
 import * as XLSX from 'xlsx'
 import { supabase } from './supabase.js'
-import { CATEGORIES, PLANS, PLAN_LIST, PAYMENT_STATUS, categoryLabel, limitsOf, can, CREDITS_PER_LEAD, SIGNUP_CREDITS } from './lib/catalog.js'
-import { scoreLead, scoreBand } from './lib/scoring.js'
-import { runSearch, fetchPlaceDetails, placesConfigured, mapsConfigured } from './lib/providers.js'
+import { CATEGORIES, PLANS, PLAN_LIST, PAYMENT_STATUS, categoryLabel, limitsOf, can, CREDITS_PER_LEAD, SIGNUP_CREDITS, SIGNUP_PLAN } from './lib/catalog.js'
+import { scoreBand } from './lib/scoring.js'
+import { placesConfigured, mapsConfigured } from './lib/providers.js'
 import { COUNTRIES } from '../server/geo.js'
 
 /**
@@ -60,8 +60,8 @@ const toUser = (p) =>
   }
 
 const toPlan = (p) => ({
-  ...(PLANS[p?.plan] || PLANS.starter),
-  status: p?.plan_status || 'trial',
+  ...(PLANS[p?.plan] || PLANS.basic),
+  status: p?.plan_status || 'active',
   trialEndsAt: p?.trial_ends_at || null,
   limits: limitsOf(p?.plan),
 })
@@ -91,9 +91,9 @@ async function profile(user) {
       full_name: user.user_metadata?.full_name || String(user.email || '').split('@')[0],
       company: user.user_metadata?.company || null,
       country: user.user_metadata?.country || null,
-      plan: 'starter',
-      plan_status: 'trial',
-      trial_ends_at: new Date(Date.now() + 14 * 86400000).toISOString(),
+      plan: SIGNUP_PLAN,
+      plan_status: 'active',
+      trial_ends_at: null,
       credits_remaining: SIGNUP_CREDITS,
     })
     .select('*')
@@ -154,6 +154,62 @@ const normalizeName = (name) =>
 const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 const arrayOf = (v) => (Array.isArray(v) ? v : [])
 
+const desktopBridge = typeof window !== 'undefined' ? window.findthem : undefined
+
+/** Calls a server-only worker endpoint (search, lead refresh, lead verify). */
+async function serverPost(path, payload) {
+  const { data } = await supabase.auth.getSession()
+  let accessToken = data?.session?.access_token || ''
+  if (!accessToken) {
+    const refreshed = await supabase.auth.refreshSession()
+    accessToken = refreshed.data?.session?.access_token || ''
+  }
+  if (!accessToken) throw new ApiError('Authentication required', 401)
+
+  if (desktopBridge?.serverPost) {
+    const proxied = await desktopBridge.serverPost({ path, body: payload || {}, accessToken })
+    if (proxied?.error && !proxied?.status) {
+      throw new ApiError(`The server could not be reached (${proxied.error})`, 502)
+    }
+    let parsed = null
+    try { parsed = JSON.parse(proxied?.text || '{}') } catch { parsed = null }
+    return { ok: Boolean(proxied?.ok), status: Number(proxied?.status || 0), data: parsed || {} }
+  }
+
+  let res
+  try {
+    res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(payload || {}),
+      signal: AbortSignal.timeout(120000),
+    })
+  } catch (err) {
+    throw new ApiError(`The server could not be reached (${err.message})`, 502)
+  }
+  let parsed = null
+  try { parsed = await res.json() } catch { parsed = null }
+  return { ok: res.ok, status: res.status, data: parsed || {} }
+}
+
+function serverError(res, fallback) {
+  const code = String(res?.data?.error || '')
+  const message = String(res?.data?.message || '')
+  if (code === 'no_credits') {
+    return new ApiError(message || `Veuillez charger des crédits pour continuer. Chaque lead coûte ${CREDITS_PER_LEAD} crédits.`, 402, 'no_credits')
+  }
+  if (code === 'plan_expired') {
+    return new ApiError(message || 'Votre abonnement a expiré. Renouvelez votre plan pour continuer.', 402, 'plan_expired')
+  }
+  if (code === 'plan_limit') {
+    return new ApiError(message || 'Cette recherche dépasse la limite de votre plan.', 403, 'plan_limit')
+  }
+  if (code === 'not_configured') return new ApiError(message || 'Live search is not configured', 503, 'not_configured')
+  if (code === 'rate_limit') return new ApiError(message || 'Too many requests. Wait a minute, then try again.', 429, 'rate_limit')
+  if (code === 'account_suspended') return new ApiError(message || 'This account is suspended. Contact support.', 403, 'account_suspended')
+  return new ApiError(message || code || fallback, res?.status || 500, code || undefined)
+}
+
 // ─── discovery ──────────────────────────────────────────────────────────────
 
 async function createSearch(user, body) {
@@ -184,110 +240,45 @@ async function createSearch(user, body) {
     throw new ApiError(`Veuillez charger des crédits pour continuer. Chaque lead coûte ${CREDITS_PER_LEAD} crédits.`, 402, 'no_credits')
   }
 
-  const { data: sessionData } = await supabase.auth.getSession()
-  const accessToken = sessionData?.session?.access_token || ''
-
-  const result = await runSearch({
-    country: ctx.country,
-    region: ctx.region,
-    cities: ctx.cities,
-    categories: ctx.categories,
-    keyword: ctx.customCategory || ctx.keyword,
-    limit: ctx.limit,
-    accessToken,
-  })
-
-  let records = result.records || []
-  let truncated = false
-
   const remaining = Number(user.credits_remaining ?? 0)
   const affordableLeads = Math.floor(remaining / CREDITS_PER_LEAD)
   if (affordableLeads <= 0) {
     throw new ApiError(`Veuillez charger des crédits pour continuer. Chaque lead coûte ${CREDITS_PER_LEAD} crédits.`, 402, 'no_credits')
   }
-  if (records.length > affordableLeads) {
-    records = records.slice(0, affordableLeads)
-    truncated = true
-  }
 
-  const label = searchLabel(ctx)
-  const scoringCtx = { categories: ctx.categories, keyword: ctx.keyword, country: ctx.country, region: ctx.region, city: ctx.cities[0] }
+  // The worker runs the Google Places search, scores the leads and saves them
+  // through finalize_search (service_role). The browser never writes businesses
+  // and never chooses the user id.
+  const terms = ctx.customCategory || ctx.keyword
+    ? [{ term: ctx.customCategory || ctx.keyword, categoryKey: ctx.categories[0] || 'custom' }]
+    : (ctx.categories.length ? ctx.categories : ['custom']).map((cat) => ({ term: categoryLabel(cat), categoryKey: cat }))
 
-  const scored = records.map((record) => {
-    const { score, breakdown } = scoreLead(record, scoringCtx)
-    return {
-      record,
-      score,
-      breakdown,
-      row: {
-        source: record.source,
-        source_id: record.source_id,
-        name: record.name,
-        category_key: record.category_key || null,
-        category_label: record.category_label || null,
-        country: record.country || null,
-        region: record.region || null,
-        city: record.city || null,
-        address: record.address || null,
-        phone: record.phone || null,
-        email: record.email || null,
-        website: record.website || null,
-        latitude: record.latitude ?? null,
-        longitude: record.longitude ?? null,
-        source_url: record.source_url || null,
-        quality_score: score,
-        score_breakdown: breakdown,
-        verification_status: record.verification_status || 'unverified',
-        verification_note: record.verification_note || null,
-        last_verified_at: record.last_verified_at || null,
-        raw_json: record.raw || {},
-      },
-    }
+  const res = await serverPost('/api/search', {
+    country: ctx.country,
+    region: ctx.region,
+    cities: ctx.cities,
+    categories: ctx.categories,
+    keyword: ctx.keyword,
+    customCategory: ctx.customCategory,
+    limit: ctx.limit,
+    filters,
+    terms,
   })
-
-  const { data: finalized, error: finalizeError } = await supabase.rpc('finalize_search', {
-    p_label: label,
-    p_country: ctx.country || null,
-    p_region: ctx.region || null,
-    p_cities: ctx.cities,
-    p_categories: ctx.categories,
-    p_keyword: ctx.keyword || null,
-    p_filters: filters,
-    p_provider: result.provider,
-    p_mode: result.mode,
-    p_notes: result.note || null,
-    p_businesses: scored.map((s) => s.row),
-  })
-  if (finalizeError) {
-    const errorText = String(finalizeError.message || '')
-    if (errorText.includes('NO_CREDITS')) {
-      throw new ApiError(`Veuillez charger des crédits pour continuer. Chaque lead coûte ${CREDITS_PER_LEAD} crédits.`, 402, 'no_credits')
-    }
-    if (errorText.includes('PLAN_EXPIRED')) {
-      throw new ApiError('Votre abonnement a expiré. Renouvelez votre plan pour continuer.', 402, 'plan_expired')
-    }
-    if (errorText.includes('PLAN_LIMIT')) {
-      throw new ApiError('Cette recherche dépasse la limite de votre plan.', 403, 'plan_limit')
-    }
-    throw new ApiError(errorText, 500)
-  }
-
-  const searchId = finalized?.search_id ?? null
-  const creditsSpent = Number(finalized?.credits_spent ?? 0)
-  const resultsCount = Number(finalized?.results_count ?? scored.length)
+  if (!res.ok) throw serverError(res, 'The search failed. Try again.')
+  const data = res.data || {}
 
   const fresh = await profile(user)
 
   return {
-    searchId,
-    label,
-    provider: result.provider,
-    mode: result.mode,
-    note: result.note,
-    attribution: result.attribution || null,
-    creditsSpent,
-    truncated,
-    resultsCount,
+    searchId: data.searchId ?? null,
+    label: data.label || searchLabel(ctx),
+    provider: data.provider || 'google_places',
+    mode: data.mode || 'live',
+    note: data.note || '',
+    attribution: data.attribution || null,
+    creditsSpent: Number(data.creditsSpent ?? 0),
+    truncated: Boolean(data.truncated),
+    resultsCount: Number(data.resultsCount ?? 0),
     user: toUser(fresh),
     plan: toPlan(fresh),
     filters,
@@ -487,16 +478,20 @@ async function savedLeads(user, params) {
 }
 
 async function saveLeads(user, businessIds) {
-  const ids = arrayOf(businessIds).map(Number).filter(Number.isFinite).slice(0, 500)
+  const ids = arrayOf(businessIds).map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 500)
   if (!ids.length) throw new ApiError('Select at least one lead to save')
 
-  const { count: before } = await supabase.from('saved_leads').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
-  const rows = ids.map((id) => ({ user_id: user.id, business_id: id, status: 'new', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }))
-  const { error } = await supabase.from('saved_leads').upsert(rows, { onConflict: 'user_id,business_id', ignoreDuplicates: true })
-  if (error) throw new ApiError(error.message, 500)
-  const { count: after } = await supabase.from('saved_leads').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
-
-  return { added: Math.max(0, (after || 0) - (before || 0)), total: after || 0 }
+  // The RPC only accepts businesses that belong to the user's own searches
+  // (or that are already saved). Direct INSERT on saved_leads is revoked.
+  const { data, error } = await supabase.rpc('save_leads', { p_business_ids: ids })
+  if (error) {
+    const msg = String(error.message || '')
+    if (msg.includes('NOT_AUTHENTICATED')) throw new ApiError('Authentication required', 401)
+    if (msg.includes('TOO_MANY')) throw new ApiError('Select at most 500 leads at a time')
+    throw new ApiError(msg, 500)
+  }
+  const result = Array.isArray(data) ? data[0] : data
+  return { added: Number(result?.added ?? 0), total: Number(result?.total ?? 0) }
 }
 
 // ─── lists / notes ──────────────────────────────────────────────────────────
@@ -825,7 +820,7 @@ export async function api(path, { method = 'GET', body } = {}) {
 
   if (rest[0] === 'billing' && rest[1] === 'checkout' && method === 'POST') {
     const planId = str(payload.plan, 20)
-    if (!PLANS[planId]) throw new ApiError('Unknown plan')
+    if (!PLANS[planId] || planId === SIGNUP_PLAN) throw new ApiError('Unknown plan')
     const { data: authData } = await supabase.auth.getSession()
     const token = authData?.session?.access_token || ''
     const res = await fetch('/api/slickpay/checkout', {
@@ -844,7 +839,7 @@ export async function api(path, { method = 'GET', body } = {}) {
       plan: toPlan(user),
       plans: PLAN_LIST,
       subscription: { status: user.plan_status, current_period_end: user.trial_ends_at },
-      credits: { remaining: user.credits_remaining, included: (PLANS[user.plan] || PLANS.starter).credits },
+      credits: { remaining: user.credits_remaining, included: (PLANS[user.plan] || PLANS.basic).credits },
       ledger: (ledger || []).map((l) => ({ id: l.id, delta: l.delta, reason: l.reason, createdAt: l.created_at })),
       payment: PAYMENT_STATUS,
     }
@@ -1030,81 +1025,36 @@ export async function downloadExport(payload) {
 // ─── verification helpers ───────────────────────────────────────────────────
 
 async function refreshSource(user, businessId) {
-  const { data: business } = await supabase.from('businesses').select('*').eq('id', businessId).maybeSingle()
-  if (!business) throw new ApiError('Lead not found', 404)
-  if (!['google_places', 'google_maps'].includes(business.source)) {
-    throw new ApiError('This lead does not come from a refreshable live source')
-  }
-
-  let detail
-  try {
-    detail = await fetchPlaceDetails({ source: business.source, sourceId: business.source_id, sourceUrl: business.source_url })
-  } catch (err) {
-    throw new ApiError(`The record could not be read right now (${err.message})`, 502)
-  }
-
-  const found = [detail.phone && 'phone', detail.website && 'website'].filter(Boolean)
-  const note = found.length
-    ? `Refreshed on ${new Date().toISOString().slice(0, 10)}. Published contact details: ${found.join(', ')}.`
-    : `Refreshed on ${new Date().toISOString().slice(0, 10)}. No phone or website is published for this business.`
-
-  const patch = {
-    phone: detail.phone || business.phone,
-    website: detail.website || business.website,
-    address: detail.address || business.address,
-    city: detail.city || business.city,
-    verification_status: 'source_verified',
-    verification_note: note,
-    last_verified_at: new Date().toISOString(),
-    raw_json: detail.raw || {},
-  }
-
-  const { score, breakdown } = scoreLead({ ...business, ...patch }, {})
-  patch.quality_score = score
-  patch.score_breakdown = breakdown
-
-  const { data: updated } = await supabase.from('businesses').update(patch).eq('id', businessId).select('*').single()
-
+  const id = Number(businessId)
+  if (!Number.isInteger(id) || id <= 0) throw new ApiError('Lead not found', 404)
+  // The worker re-reads the source and writes businesses with service_role;
+  // the app has no write access to the shared catalogue.
+  const res = await serverPost('/api/leads/refresh', { businessId: id })
+  if (!res.ok) throw serverError(res, 'The record could not be refreshed')
+  const data = res.data || {}
   return {
-    updated: { phone: patch.phone, email: patch.email, website: patch.website, address: patch.address, city: patch.city },
-    found,
-    note,
-    sourceUrl: detail.sourceUrl || business.source_url,
+    updated: data.updated || {},
+    found: Array.isArray(data.found) ? data.found : [],
+    note: data.note || '',
+    sourceUrl: data.sourceUrl || null,
     sourceEditedAt: null,
-    lead: leadFrom(updated),
+    lead: leadFrom(data.business),
   }
 }
 
 async function verifyWebsite(user, businessId) {
-  const { data: business } = await supabase.from('businesses').select('*').eq('id', businessId).maybeSingle()
-  if (!business) throw new ApiError('Lead not found', 404)
-  if (!business.website) {
-    return { checked: false, status: 'no_website', message: 'No website on file for this business.' }
+  const id = Number(businessId)
+  if (!Number.isInteger(id) || id <= 0) throw new ApiError('Lead not found', 404)
+  const res = await serverPost('/api/leads/verify', { businessId: id })
+  if (!res.ok) throw serverError(res, 'The website check failed')
+  const data = res.data || {}
+  return {
+    checked: Boolean(data.checked),
+    status: data.status || 'no_website',
+    httpStatus: null,
+    message: data.message || '',
+    lead: data.business ? leadFrom(data.business) : null,
   }
-
-  // Browsers cannot read the HTTP status of a cross-origin site, so this is a
-  // reachability check: a network error means unreachable, anything else means
-  // the host answered.
-  let reachable = false
-  let message = ''
-  try {
-    await fetch(business.website, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(12000) })
-    reachable = true
-    message = `Website host answered a reachability check on ${new Date().toISOString().slice(0, 10)} (HTTP status is not readable cross-origin).`
-  } catch (err) {
-    message = `Website could not be reached: ${err.name === 'TimeoutError' ? 'request timed out' : err.message}.`
-  }
-
-  const status = reachable ? 'website_reachable' : 'website_unreachable'
-  const { score, breakdown } = scoreLead({ ...business, verification_status: status }, {})
-  const { data: updated } = await supabase
-    .from('businesses')
-    .update({ verification_status: status, verification_note: message, last_verified_at: new Date().toISOString(), quality_score: score, score_breakdown: breakdown })
-    .eq('id', businessId)
-    .select('*')
-    .single()
-
-  return { checked: true, status, httpStatus: null, message, lead: leadFrom(updated) }
 }
 
 // ─── affiliate marketing ────────────────────────────────────────────────────

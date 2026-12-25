@@ -68,7 +68,7 @@ function placesProxyHeaders(accessToken) {
 }
 
 export function placesProxyConfigured() {
-  if (bridge?.placesSearch) return Promise.resolve(true)
+  if (bridge) return Promise.resolve(true)
   if (!proxyPromise) {
     proxyPromise = fetch(`${placesProxyBase()}/status`, {
       headers: { accept: 'application/json' },

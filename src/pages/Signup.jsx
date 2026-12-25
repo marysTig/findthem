@@ -49,7 +49,7 @@ export default function Signup() {
   return (
     <AuthShell
       title="Create your account"
-      subtitle="Start with trial credits. No card required."
+      subtitle="Free Base plan with 10 credits. No card required."
       footer={<p className="small muted">Already have an account? <Link to="/login">Sign in</Link></p>}
     >
       <form className="stack gap-16" onSubmit={submit} noValidate>

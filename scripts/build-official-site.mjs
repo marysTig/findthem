@@ -6,7 +6,7 @@
 
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createHash } from 'node:crypto'
+import { createHash, createPrivateKey, sign } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -33,10 +33,24 @@ const installerPath = join(ROOT, 'release', installer)
 const sha256 = existsSync(installerPath)
   ? createHash('sha256').update(readFileSync(installerPath)).digest('hex')
   : ''
+
+// The manifest is signed with the offline release key (never on the site), so
+// a compromised server cannot push a fake installer to the desktop app.
+const signingKeyPath = join(ROOT, '.update-signing-key.pem')
+let signature = ''
+if (sha256) {
+  if (existsSync(signingKeyPath)) {
+    const privateKey = createPrivateKey(readFileSync(signingKeyPath))
+    signature = sign(null, Buffer.from(`${version}\n${sha256}\n${installer}`, 'utf8'), privateKey).toString('base64')
+  } else {
+    console.warn('Warning: .update-signing-key.pem is missing. The manifest is unsigned and desktop updates will be refused.')
+  }
+}
+
 mkdirSync(join(OUT, 'downloads'), { recursive: true })
 writeFileSync(
   join(OUT, 'downloads', 'version.json'),
-  `${JSON.stringify({ version, date, file: installer, url: `/downloads/${installer}`, sha256 }, null, 2)}\n`,
+  `${JSON.stringify({ version, date, file: installer, url: `/downloads/${installer}`, sha256, signature }, null, 2)}\n`,
 )
 console.log(`Version file: ${version} → /downloads/${installer}`)
 

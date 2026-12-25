@@ -181,8 +181,22 @@ function AppLayout() {
 
   const toggleGroup = (label) => setOpenGroups((prev) => ({ ...prev, [label]: !prev[label] }))
 
+  const bottomNav = user?.isAdmin
+    ? [
+        { to: '/app/admin', icon: 'shield', label: 'Admin', end: true },
+        { to: '/app/admin?section=affiliate', icon: 'spark', label: 'Affiliate' },
+        { to: '/app/admin?section=gros', icon: 'building', label: 'Gros' },
+        { to: '/app/profile', icon: 'profile', label: 'Profile' },
+      ]
+    : [
+        { to: '/app', icon: 'dashboard', label: 'Accueil', end: true },
+        { to: '/app/search', icon: 'search', label: 'Recherche' },
+        { to: '/app/leads', icon: 'leads', label: 'Leads' },
+        { to: '/app/affiliate', icon: 'spark', label: 'Affiliation' },
+      ]
+
   return (
-    <div className="shell">
+    <div className="shell has-bottom-nav">
       <aside className={`sidebar ${navOpen ? 'open' : ''}`}>
         <div className="sidebar-top">
           <Brand />
@@ -244,7 +258,7 @@ function AppLayout() {
 {!user?.isAdmin ? (
           <div className="sidebar-card">
             <span className="eyebrow light">Current plan</span>
-            <strong>{plan?.name || 'Trial'}</strong>
+            <strong>{plan?.name || 'Base'}</strong>
             <p className="small">{user?.creditsRemaining ?? 0} lead credits left</p>
             <Link className="btn btn-light btn-sm" to="/app/billing">Manage plan</Link>
           </div>
@@ -303,6 +317,25 @@ function AppLayout() {
           <Outlet />
         </main>
       </div>
+
+      <nav className="bottom-nav" aria-label="Mobile navigation">
+        {bottomNav.map((item) => {
+          const href = location.pathname + location.search
+          const active = item.to.includes('?')
+            ? href === item.to
+            : location.pathname === item.to || (item.to === '/app/affiliate' && location.pathname.startsWith('/app/affiliate'))
+          return (
+            <Link key={item.to} to={item.to} className={`bottom-nav-item ${active ? 'active' : ''}`}>
+              <Icon name={item.icon} size={20} />
+              <span>{item.label}</span>
+            </Link>
+          )
+        })}
+        <button type="button" className="bottom-nav-item" onClick={() => setNavOpen(true)}>
+          <Icon name="menu" size={20} />
+          <span>Menu</span>
+        </button>
+      </nav>
     </div>
   )
 }

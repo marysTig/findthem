@@ -60,6 +60,7 @@ export default function Billing() {
   if (!data) return <Spinner label="Loading your plan…" />
 
   const { plan, plans, credits, ledger, subscription } = data
+  const paidPlans = plans.filter((p) => p.id !== 'basic')
 
   return (
     <div className="page stack gap-20">
@@ -87,7 +88,11 @@ export default function Billing() {
             <div className="row between">
               <div>
                 <strong className="plan-name">{plan.name}</strong>
-                <p className="small muted">{numberFmt(slickpayPlans[plan.id] || 0)} DZD / month · {numberFmt(plan.credits)} credits included</p>
+                <p className="small muted">
+                  {plan.id === 'basic'
+                    ? `Free base plan · ${numberFmt(plan.credits)} credits included`
+                    : `${numberFmt(slickpayPlans[plan.id] || 0)} DZD / month · ${numberFmt(plan.credits)} credits included`}
+                </p>
               </div>
               <span className={`pill ${plan.status === 'active' ? 'pill-green' : 'pill-amber'}`}>
                 {plan.status === 'active' ? 'Active' : 'Trial'}
@@ -96,7 +101,7 @@ export default function Billing() {
             <div className="stat-inline">
               <div><span className="muted small">Remaining credits</span><strong>{numberFmt(credits.remaining)}</strong></div>
               <div><span className="muted small">Included</span><strong>{numberFmt(credits.included)}</strong></div>
-              <div><span className="muted small">{plan.status === 'active' ? 'Period ends' : 'Trial ends'}</span><strong>{subscription?.current_period_end ? fmtDate(subscription.current_period_end) : '—'}</strong></div>
+              <div><span className="muted small">{plan.id === 'basic' ? 'Plan expires' : plan.status === 'active' ? 'Period ends' : 'Trial ends'}</span><strong>{plan.id === 'basic' ? 'Never' : subscription?.current_period_end ? fmtDate(subscription.current_period_end) : '—'}</strong></div>
             </div>
             <div className="progress">
               <span style={{ width: `${Math.min(100, Math.max(0, (credits.remaining / Math.max(credits.included, 1)) * 100))}%` }} />
@@ -116,7 +121,7 @@ export default function Billing() {
             </div>
           </div>
           <dl className="detail-grid single mt-12">
-            {plans.map((p) => (
+            {paidPlans.map((p) => (
               <div key={p.id}>
                 <dt>{p.name}</dt>
                 <dd>{numberFmt(slickpayPlans[p.id] || 0)} DZD / month</dd>
@@ -129,7 +134,7 @@ export default function Billing() {
       <Card>
         <CardHeader title="Change plan" subtitle="You are sent to the SlickPay payment page. The plan starts after SlickPay confirms the payment." />
         <PlanCards
-          plans={plans}
+          plans={paidPlans}
           currentPlan={plan.id}
           onChoose={choose}
           busyPlan={busyPlan}
@@ -159,7 +164,7 @@ export default function Billing() {
           </table>
         </div>
         <p className="small muted mt-12">
-          <Icon name="shield" size={14} /> Credits never expire during a trial. Each live lead costs 5 credits.
+          <Icon name="shield" size={14} /> Credits do not expire on the Base plan. Each live lead costs 5 credits.
         </p>
       </Card>
     </div>

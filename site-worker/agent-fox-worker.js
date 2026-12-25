@@ -143,7 +143,8 @@ async function handleUpload(request, env, url) {
 // Google Places proxy: the API key stays on the server as the secret
 // GOOGLE_PLACES_API_KEY, so it never reaches the browser.
 const PLACES_SEARCH_URL = 'https://places.googleapis.com/v1/places:searchText'
-const PLACES_FIELDS = [
+const PLACES_DETAILS_URL = 'https://places.googleapis.com/v1/places/'
+const PLACE_FIELD_NAMES = [
   'id',
   'displayName',
   'formattedAddress',
@@ -157,7 +158,10 @@ const PLACES_FIELDS = [
   'userRatingCount',
   'businessStatus',
   'primaryTypeDisplayName',
-].map((f) => `places.${f}`).join(',')
+  'types',
+]
+const PLACES_FIELDS = PLACE_FIELD_NAMES.map((f) => `places.${f}`).join(',')
+const PLACES_DETAILS_MASK = PLACE_FIELD_NAMES.join(',')
 
 const rateBuckets = new Map()
 function rateLimit(key, limit, windowMs) {
@@ -240,131 +244,574 @@ function sameOrigin(request, url) {
   return false
 }
 
-async function handleWebsiteEmail(request, env, url) {
-  if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-  const user = await requireUser(request, env);
-  if (!user) return json({ error: 'Authentication required' }, 401);
-  if (!rateLimit('webmail:' + user.id, 60, 60000)) return json({ error: 'rate limit exceeded' }, 429);
+async function discoverEmail(rawUrl) {
+  let parsed
+  try { parsed = new URL(String(rawUrl || '').trim()) } catch { return null }
+  if (!/^https?:$/.test(parsed.protocol)) return null
+  if (isPrivateHost(parsed.hostname)) return null
 
-  const raw = await request.text();
-  if (raw.length > 4000) return json({ error: 'request too large' }, 413);
-  let input;
-  try { input = JSON.parse(raw || '{}'); } catch { return json({ error: 'invalid JSON' }, 400); }
-  const rawUrl = String(input?.url || '').trim();
-  let parsed;
-  try { parsed = new URL(rawUrl); } catch { return json({ email: null }); }
-  if (!/^https?:$/.test(parsed.protocol)) return json({ email: null });
-  if (isPrivateHost(parsed.hostname)) return json({ email: null });
+  const host = parsed.hostname
+  const candidates = [parsed.href]
+  try { candidates.push(new URL('/contact', parsed.origin).href) } catch {}
+  try { candidates.push(new URL('/contact-us', parsed.origin).href) } catch {}
 
-  const host = parsed.hostname;
-  const candidates = [parsed.href];
-  try { candidates.push(new URL('/contact', parsed.origin).href); } catch {}
-  try { candidates.push(new URL('/contact-us', parsed.origin).href); } catch {}
-
-  const MAX_BYTES = 512 * 1024;
-  const emailRe = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
-  const mailtoEmails = [];
-  const regexEmails = [];
+  const MAX_BYTES = 512 * 1024
+  const emailRe = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g
+  const mailtoEmails = []
+  const regexEmails = []
   for (const u of candidates) {
     try {
-      const html = await fetchLimited(u, MAX_BYTES);
-      if (!html) continue;
-      const mailtoRe = /mailto:([^"'\s<>?]+)/gi;
-      let m;
+      const html = await fetchLimited(u, MAX_BYTES)
+      if (!html) continue
+      const mailtoRe = /mailto:([^"'\s<>?]+)/gi
+      let m
       while ((m = mailtoRe.exec(html)) !== null) {
-        let e = '';
-        try { e = decodeURIComponent(m[1].split('?')[0]).trim().toLowerCase(); } catch { continue; }
-        emailRe.lastIndex = 0;
-        if (emailRe.test(e)) mailtoEmails.push(e);
-        emailRe.lastIndex = 0;
+        let e = ''
+        try { e = decodeURIComponent(m[1].split('?')[0]).trim().toLowerCase() } catch { continue }
+        if (/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(e)) mailtoEmails.push(e)
       }
-      const matches = html.match(emailRe) || [];
-      for (const e of matches) regexEmails.push(e.toLowerCase());
+      const matches = html.match(emailRe) || []
+      for (const e of matches) regexEmails.push(e.toLowerCase())
     } catch {}
-    if (mailtoEmails.length) break;
+    if (mailtoEmails.length) break
   }
 
-  const hostDomain = host.replace(/^www\./, '');
-  const isPlaceholder = (e) => /example\.(com|org)|test@|noreply@|no-reply@|sentry\.io/i.test(e);
-  let chosen = null;
+  const hostDomain = host.replace(/^www\./, '')
+  const isPlaceholder = (e) => /example\.(com|org)|test@|noreply@|no-reply@|sentry\.io/i.test(e)
+  let chosen = null
   for (const e of mailtoEmails) {
-    const domain = e.split('@')[1] || '';
-    if ((domain === hostDomain || domain.endsWith('.' + hostDomain)) && !isPlaceholder(e)) { chosen = e; break; }
+    const domain = e.split('@')[1] || ''
+    if ((domain === hostDomain || domain.endsWith('.' + hostDomain)) && !isPlaceholder(e)) { chosen = e; break }
   }
   if (!chosen) {
     for (const e of mailtoEmails) {
-      if (!isPlaceholder(e)) { chosen = e; break; }
+      if (!isPlaceholder(e)) { chosen = e; break }
     }
   }
   if (!chosen) {
     for (const e of regexEmails) {
-      const domain = e.split('@')[1] || '';
-      if ((domain === hostDomain || domain.endsWith('.' + hostDomain)) && !isPlaceholder(e)) { chosen = e; break; }
+      const domain = e.split('@')[1] || ''
+      if ((domain === hostDomain || domain.endsWith('.' + hostDomain)) && !isPlaceholder(e)) { chosen = e; break }
     }
   }
-
-  if (chosen && isPlaceholder(chosen)) chosen = null;
-
-  return json({ email: chosen });
+  if (chosen && isPlaceholder(chosen)) chosen = null
+  return chosen
 }
-async function handlePlaces(request, env, url) {
-  if (url.pathname === '/api/places/status') {
-    return json({ configured: Boolean(env.GOOGLE_PLACES_API_KEY) })
-  }
-  if (request.method !== 'POST') {
-    return json({ error: 'method not allowed' }, 405)
-  }
+
+async function handleWebsiteEmail(request, env, url) {
+  if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405)
   const user = await requireUser(request, env)
   if (!user) return json({ error: 'Authentication required' }, 401)
-  if (!rateLimit('places:' + user.id, 60, 60000)) return json({ error: 'rate limit exceeded' }, 429)
-  if (!env.GOOGLE_PLACES_API_KEY) return json({ error: 'places_not_configured' }, 503)
-
-  // Credits are debited atomically on the server in finalize_search. Here we
-  // only require that the account can still pay at least one lead.
-  const credits = await supabaseRest(
-    env,
-    `/profiles?select=credits_remaining&id=eq.${encodeURIComponent(user.id)}&limit=1`,
-  )
-  if (!credits.ok || !Array.isArray(credits.data) || credits.data.length === 0) {
-    return json({ error: 'profile_not_found' }, 404)
-  }
-  if (Number(credits.data[0].credits_remaining) < 5) {
-    return json({ error: 'no_credits' }, 402)
-  }
+  if (!rateLimit('webmail:' + user.id, 60, 60000)) return json({ error: 'rate limit exceeded' }, 429)
 
   const raw = await request.text()
   if (raw.length > 4000) return json({ error: 'request too large' }, 413)
-
   let input
+  try { input = JSON.parse(raw || '{}') } catch { return json({ error: 'invalid JSON' }, 400) }
+  return json({ email: await discoverEmail(input?.url) })
+}
+
+function handlePlacesStatus(env) {
+  return json({ configured: Boolean(env.GOOGLE_PLACES_API_KEY) })
+}
+
+// ─── lead quality scoring (same rules as src/lib/scoring.js) ────────────────
+const FRESH_DAYS = 180
+
+function normalizeScore(v) {
+  return String(v || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+}
+
+function daysSince(iso) {
+  const then = new Date(iso).getTime()
+  if (Number.isNaN(then)) return null
+  return Math.max(0, Math.floor((Date.now() - then) / 86400000))
+}
+
+function scoreLead(record, ctx = {}) {
+  const breakdown = []
+  let score = 0
+  const add = (label, points, max, detail) => {
+    breakdown.push({ label, points, max, detail })
+    score += points
+  }
+  const wantedCats = ctx.categories || []
+  const catMatch =
+    wantedCats.length === 0 ||
+    wantedCats.includes(record.category_key) ||
+    (ctx.keyword && String(record.name || '').toLowerCase().includes(String(ctx.keyword).toLowerCase()))
+  add(
+    'Business matches the selected category',
+    catMatch ? 25 : 0,
+    25,
+    catMatch
+      ? `Listed as “${record.category_label || record.category_key}” in the selected category set.`
+      : 'Category of the record does not match the requested categories.',
+  )
+  const cityOk = !ctx.city || normalizeScore(record.city) === normalizeScore(ctx.city)
+  const regionOk = !ctx.region || !record.region || normalizeScore(record.region) === normalizeScore(ctx.region)
+  const countryOk = !ctx.country || normalizeScore(record.country) === normalizeScore(ctx.country)
+  const locMatch = cityOk && regionOk && countryOk
+  add(
+    'Business matches the selected location',
+    locMatch ? 25 : 0,
+    25,
+    locMatch
+      ? `Address resolves to ${[record.city, record.region, record.country].filter(Boolean).join(', ')}.`
+      : 'Location does not fully match the requested city / region / country.',
+  )
+  const hasWebsite = !!record.website
+  add('Website available', hasWebsite ? 10 : 0, 10, hasWebsite ? `Website on file: ${record.website}` : 'No website published for this business.')
+  const reachable = record.verification_status === 'website_reachable'
+  add(
+    'Website accessible (checked)',
+    reachable ? 10 : 0,
+    10,
+    reachable
+      ? 'Website responded successfully on the last verification check.'
+      : 'Website accessibility has not been confirmed by a check.',
+  )
+  add('Public business phone', record.phone ? 10 : 0, 10, record.phone ? 'Phone number published at the source.' : 'No phone published at the source.')
+  add('Public business email', record.email ? 10 : 0, 10, record.email ? 'Email published at the source.' : 'No email published at the source.')
+  const days = record.last_verified_at ? daysSince(record.last_verified_at) : null
+  const fresh = days !== null && days <= FRESH_DAYS
+  add(
+    'Information recently verified',
+    fresh ? 10 : 0,
+    10,
+    fresh
+      ? `Last verified ${days} day(s) ago (threshold ${FRESH_DAYS} days).`
+      : 'No verification in the last 180 days.',
+  )
+  return { score: Math.max(0, Math.min(100, score)), breakdown }
+}
+
+// ─── server-side search (Google Places in the worker, credits in SQL) ───────
+function placeComponent(place, type) {
+  const hit = (place.addressComponents || []).find((c) => (c.types || []).includes(type))
+  return hit?.longText || hit?.shortText || null
+}
+
+function placeToRecord(place, ctx) {
+  const cat = ctx.categoryKey || 'custom'
+  const closed = place.businessStatus && place.businessStatus !== 'OPERATIONAL'
+  const today = new Date().toISOString().slice(0, 10)
+  return {
+    source: 'google_places',
+    source_id: place.id,
+    name: place.displayName?.text || '',
+    category_key: cat,
+    category_label: place.primaryTypeDisplayName?.text || ctx.categoryLabel || cat,
+    country: placeComponent(place, 'country') || ctx.country || null,
+    region: placeComponent(place, 'administrative_area_level_1') || ctx.region || null,
+    city:
+      placeComponent(place, 'locality') ||
+      placeComponent(place, 'postal_town') ||
+      placeComponent(place, 'administrative_area_level_2') ||
+      ctx.city ||
+      null,
+    address: place.formattedAddress || null,
+    phone: place.nationalPhoneNumber || place.internationalPhoneNumber || null,
+    email: null,
+    website: place.websiteUri || null,
+    latitude: place.location?.latitude ?? null,
+    longitude: place.location?.longitude ?? null,
+    source_url: place.googleMapsUri || null,
+    verification_status: 'source_verified',
+    verification_note: `Read from Google Places on ${today}.${closed ? ` Business status: ${place.businessStatus}.` : ''}`,
+    last_verified_at: new Date().toISOString(),
+    raw: place,
+  }
+}
+
+async function searchGooglePlaces(env, { country, region, city, categories, terms, limit }) {
+  const place = [city, region, country].filter(Boolean).join(', ')
+  if (!place) throw new Error('A city is required for a search')
+  const perTerm = Math.min(Math.max(Math.ceil(limit / terms.length), 1), 60)
+  const records = []
+  const seen = new Set()
+  const failures = []
+
+  for (const item of terms) {
+    try {
+      let pageToken = null
+      let fetched = 0
+      do {
+        const body = { textQuery: `${item.term} in ${place}`, pageSize: 20, languageCode: 'en' }
+        if (pageToken) body.pageToken = pageToken
+        const res = await fetch(PLACES_SEARCH_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': env.GOOGLE_PLACES_API_KEY,
+            'X-Goog-FieldMask': PLACES_FIELDS,
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(20000),
+        })
+        const text = await res.text()
+        if (!res.ok) {
+          let detail = text
+          try { detail = JSON.parse(text)?.error?.message || text } catch {}
+          throw new Error(`HTTP ${res.status}: ${String(detail).slice(0, 160)}`)
+        }
+        const data = JSON.parse(text)
+        for (const found of data.places || []) {
+          if (!found?.id || seen.has(found.id)) continue
+          seen.add(found.id)
+          records.push(placeToRecord(found, { country, region, city, categories, categoryKey: item.categoryKey, categoryLabel: item.term }))
+          fetched += 1
+          if (fetched >= perTerm || records.length >= limit) break
+        }
+        pageToken = data.nextPageToken || null
+      } while (pageToken && fetched < perTerm && records.length < limit)
+    } catch (err) {
+      failures.push(`${item.term}: ${err.message}`)
+    }
+    if (records.length >= limit) break
+  }
+
+  if (records.length === 0 && failures.length) {
+    throw new Error(`Google Places query failed (${failures.join('; ')})`)
+  }
+  return records
+}
+
+async function handleSearch(request, env, url) {
+  if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405)
+  const user = await requireUser(request, env)
+  if (!user) return json({ error: 'Authentication required' }, 401)
+  if (!env.GOOGLE_PLACES_API_KEY) return json({ error: 'not_configured', message: 'Live search is not configured' }, 503)
+  if (!rateLimit('search:' + user.id, 20, 60000)) {
+    return json({ error: 'rate_limit', message: 'Trop de recherches. Patientez une minute.' }, 429)
+  }
+
+  const raw = await request.text()
+  if (raw.length > 12000) return json({ error: 'request too large' }, 413)
+  let input
+  try { input = JSON.parse(raw || '{}') } catch { return json({ error: 'invalid JSON body' }, 400) }
+
+  const profileRes = await supabaseRest(
+    env,
+    `/profiles?select=*&id=eq.${encodeURIComponent(user.id)}&limit=1`,
+  )
+  if (!profileRes.ok || !Array.isArray(profileRes.data) || profileRes.data.length === 0) {
+    return json({ error: 'profile_not_found' }, 404)
+  }
+  const profile = profileRes.data[0]
+  if (profile.plan_status === 'suspended') {
+    return json({ error: 'account_suspended', message: 'This account is suspended. Contact support.' }, 403)
+  }
+  if (profile.trial_ends_at && new Date(profile.trial_ends_at).getTime() < Date.now()) {
+    return json({ error: 'plan_expired', message: 'Votre abonnement a expiré. Renouvelez votre plan pour continuer.' }, 402)
+  }
+  const credits = Number(profile.credits_remaining || 0)
+  if (credits < 5) {
+    return json({ error: 'no_credits', message: 'Veuillez charger des crédits pour continuer. Chaque lead coûte 5 crédits.' }, 402)
+  }
+
+  const asString = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+  const country = asString(input.country, 100)
+  const region = asString(input.region, 100)
+  const keyword = asString(input.keyword, 100)
+  const customCategory = asString(input.customCategory, 100)
+  const cities = (Array.isArray(input.cities) ? input.cities : []).slice(0, 10).map((v) => asString(v, 100)).filter(Boolean)
+  const categories = (Array.isArray(input.categories) ? input.categories : []).slice(0, 30).map((v) => asString(v, 120)).filter(Boolean)
+  if (!country && !region && !cities.length && !keyword) {
+    return json({ error: 'location_required', message: 'Choose a location (country, region or city) before searching.' }, 400)
+  }
+  if (!categories.length && !customCategory && !keyword) {
+    return json({ error: 'category_required', message: 'Select at least one business category.' }, 400)
+  }
+
+  let terms = (Array.isArray(input.terms) ? input.terms : [])
+    .slice(0, 30)
+    .map((t) => ({
+      term: asString(t?.term, 100),
+      categoryKey: asString(t?.categoryKey, 100) || 'custom',
+    }))
+    .filter((t) => t.term)
+  if (!terms.length) {
+    const free = customCategory || keyword
+    terms = free
+      ? [{ term: free, categoryKey: categories[0] || 'custom' }]
+      : [{ term: 'entreprises', categoryKey: 'custom' }]
+  }
+
+  const planMax = profile.plan === 'pro' ? 500 : profile.plan === 'growth' ? 300 : 100
+  const requested = Math.min(Math.max(Number(input.limit) || 25, 1), planMax)
+  const affordable = Math.max(1, Math.floor(credits / 5))
+  const fetchLimit = Math.min(requested, affordable)
+
+  let records
   try {
-    input = JSON.parse(raw || '{}')
-  } catch {
-    return json({ error: 'invalid JSON body' }, 400)
+    records = await searchGooglePlaces(env, {
+      country,
+      region,
+      city: cities[0] || '',
+      categories,
+      terms,
+      limit: fetchLimit,
+    })
+  } catch (err) {
+    return json({ error: 'search_failed', message: String(err?.message || err).slice(0, 200) }, 502)
   }
 
-  const body = {
-    textQuery: String(input.textQuery || '').slice(0, 300),
-    pageSize: Math.min(Math.max(Number(input.pageSize) || 20, 1), 20),
-    languageCode: 'en',
+  // Enrich missing emails from the business website (published emails only).
+  const toEnrich = records.filter((r) => r.website && !r.email)
+  if (toEnrich.length) {
+    let i = 0
+    const workers = Array.from({ length: Math.min(4, toEnrich.length) }, async () => {
+      while (i < toEnrich.length) {
+        const r = toEnrich[i++]
+        try {
+          const email = await discoverEmail(r.website)
+          if (email) r.email = email
+        } catch {}
+      }
+    })
+    await Promise.all(workers)
   }
-  if (!body.textQuery) return json({ error: 'textQuery is required' }, 400)
-  if (input.pageToken) body.pageToken = String(input.pageToken).slice(0, 1000)
 
-  const upstream = await fetch(PLACES_SEARCH_URL, {
+  const placeLabel = [cities[0], region, country].filter(Boolean).join(', ') || 'Worldwide'
+  const what = customCategory || terms.map((t) => t.term).join(', ') || (keyword ? `“${keyword}”` : 'All categories')
+  const label = `${what} — ${placeLabel}`.slice(0, 200)
+  const note = records.length
+    ? `Live data. ${records.length} business record(s) found for “${placeLabel}”.`
+    : `No business found for “${placeLabel}”. Try another category, a larger city or a keyword.`
+
+  const scoringCtx = { categories, keyword, country, region, city: cities[0] || '' }
+  const rows = records.map((record) => {
+    const { score, breakdown } = scoreLead(record, scoringCtx)
+    return {
+      source: record.source,
+      source_id: record.source_id,
+      name: record.name,
+      category_key: record.category_key || null,
+      category_label: record.category_label || null,
+      country: record.country || null,
+      region: record.region || null,
+      city: record.city || null,
+      address: record.address || null,
+      phone: record.phone || null,
+      email: record.email || null,
+      website: record.website || null,
+      latitude: record.latitude ?? null,
+      longitude: record.longitude ?? null,
+      source_url: record.source_url || null,
+      quality_score: score,
+      score_breakdown: breakdown,
+      verification_status: record.verification_status || 'unverified',
+      verification_note: record.verification_note || null,
+      last_verified_at: record.last_verified_at || null,
+      raw_json: record.raw || {},
+    }
+  })
+
+  const finalized = await supabaseRest(env, '/rpc/finalize_search', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Goog-Api-Key': env.GOOGLE_PLACES_API_KEY,
-      'X-Goog-FieldMask': PLACES_FIELDS,
-    },
-    body: JSON.stringify(body),
+    body: JSON.stringify({
+      p_user_id: user.id,
+      p_label: label,
+      p_country: country || null,
+      p_region: region || null,
+      p_cities: cities,
+      p_categories: categories,
+      p_keyword: keyword || null,
+      p_filters: input.filters && typeof input.filters === 'object' ? input.filters : {},
+      p_provider: 'google_places',
+      p_mode: 'live',
+      p_notes: note,
+      p_businesses: rows,
+    }),
   })
 
-  const text = await upstream.text()
-  return new Response(text, {
-    status: upstream.status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+  if (!finalized.ok) {
+    const msg = String(finalized.data?.message || finalized.data?.error || '')
+    if (msg.includes('NO_CREDITS')) {
+      return json({ error: 'no_credits', message: 'Veuillez charger des crédits pour continuer. Chaque lead coûte 5 crédits.' }, 402)
+    }
+    if (msg.includes('PLAN_EXPIRED')) {
+      return json({ error: 'plan_expired', message: 'Votre abonnement a expiré. Renouvelez votre plan pour continuer.' }, 402)
+    }
+    if (msg.includes('PLAN_LIMIT')) {
+      return json({ error: 'plan_limit', message: 'Cette recherche dépasse la limite de votre plan.' }, 403)
+    }
+    return json({ error: 'finalize_failed', message: msg.slice(0, 200) || 'The search could not be saved.' }, 500)
+  }
+
+  const result = Array.isArray(finalized.data) ? finalized.data[0] : (finalized.data || {})
+  return json({
+    ok: true,
+    searchId: result.search_id ?? null,
+    label,
+    provider: 'google_places',
+    mode: 'live',
+    note,
+    attribution: 'Business data from Google Maps Platform (Google Places API).',
+    creditsSpent: Number(result.credits_spent ?? 0),
+    resultsCount: Number(result.results_count ?? rows.length),
+    creditsRemaining: Number(result.credits_remaining ?? 0),
+    truncated: requested > affordable,
   })
+}
+
+// ─── lead actions (refresh from source, verify website) ─────────────────────
+async function loadOwnedBusiness(env, userId, rawId) {
+  const id = Number(rawId)
+  if (!Number.isInteger(id) || id <= 0) return { error: 'Lead not found', status: 404 }
+  const owned = await supabaseRest(
+    env,
+    `/saved_leads?select=id&user_id=eq.${encodeURIComponent(userId)}&business_id=eq.${id}&limit=1`,
+  )
+  if (!owned.ok) return { error: 'Database error', status: 500 }
+  if (!Array.isArray(owned.data) || owned.data.length === 0) return { error: 'Lead not found', status: 404 }
+  const found = await supabaseRest(env, `/businesses?id=eq.${id}&select=*&limit=1`)
+  if (!found.ok) return { error: 'Database error', status: 500 }
+  if (!Array.isArray(found.data) || found.data.length === 0) return { error: 'Lead not found', status: 404 }
+  return { business: found.data[0] }
+}
+
+async function patchBusiness(env, id, patch) {
+  const res = await supabaseRest(env, `/businesses?id=eq.${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify(patch),
+  })
+  if (!res.ok) return null
+  const row = Array.isArray(res.data) ? res.data[0] : res.data
+  return row || null
+}
+
+async function handleLeads(request, env, url) {
+  if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405)
+  const user = await requireUser(request, env)
+  if (!user) return json({ error: 'Authentication required' }, 401)
+  if (!rateLimit('leads:' + user.id, 60, 60000)) return json({ error: 'rate_limit' }, 429)
+
+  const raw = await request.text()
+  if (raw.length > 2000) return json({ error: 'request too large' }, 413)
+  let body
+  try { body = JSON.parse(raw || '{}') } catch { return json({ error: 'invalid JSON' }, 400) }
+
+  const owned = await loadOwnedBusiness(env, user.id, body.businessId)
+  if (owned.error) return json({ error: owned.error }, owned.status)
+  const business = owned.business
+
+  if (url.pathname === '/api/leads/refresh') {
+    if (!['google_places', 'google_maps'].includes(business.source)) {
+      return json({ error: 'not_refreshable', message: 'This lead does not come from a refreshable live source' }, 400)
+    }
+    if (business.source !== 'google_places') {
+      return json({ error: 'not_refreshable', message: 'This lead cannot be refreshed on the server' }, 400)
+    }
+    if (!env.GOOGLE_PLACES_API_KEY) {
+      return json({ error: 'not_configured', message: 'Live search is not configured' }, 503)
+    }
+    if (!business.source_id) {
+      return json({ error: 'no_source_id', message: 'This lead has no Google place id' }, 400)
+    }
+
+    let place
+    try {
+      const res = await fetch(
+        `${PLACES_DETAILS_URL}${encodeURIComponent(business.source_id)}?languageCode=en`,
+        {
+          headers: {
+            'X-Goog-Api-Key': env.GOOGLE_PLACES_API_KEY,
+            'X-Goog-FieldMask': PLACES_DETAILS_MASK,
+          },
+          signal: AbortSignal.timeout(20000),
+        },
+      )
+      if (!res.ok) {
+        return json({ error: 'source_failed', message: `Google Places details failed (HTTP ${res.status})` }, 502)
+      }
+      place = await res.json()
+    } catch (err) {
+      const detail = String(err?.message || err).slice(0, 120)
+      return json({ error: 'source_failed', message: `The record could not be read right now (${detail})` }, 502)
+    }
+
+    const phone = place.nationalPhoneNumber || place.internationalPhoneNumber || null
+    const website = place.websiteUri || null
+    const address = place.formattedAddress || null
+    const city = placeComponent(place, 'locality') || placeComponent(place, 'postal_town') || null
+    const found = [phone && 'phone', website && 'website'].filter(Boolean)
+    const today = new Date().toISOString().slice(0, 10)
+    const note = found.length
+      ? `Refreshed on ${today}. Published contact details: ${found.join(', ')}.`
+      : `Refreshed on ${today}. No phone or website is published for this business.`
+
+    const patch = {
+      phone: phone || business.phone,
+      website: website || business.website,
+      address: address || business.address,
+      city: city || business.city,
+      verification_status: 'source_verified',
+      verification_note: note,
+      last_verified_at: new Date().toISOString(),
+      raw_json: place || {},
+    }
+    const { score, breakdown } = scoreLead({ ...business, ...patch }, {})
+    patch.quality_score = score
+    patch.score_breakdown = breakdown
+
+    const updated = await patchBusiness(env, business.id, patch)
+    if (!updated) return json({ error: 'update_failed', message: 'The update could not be saved.' }, 500)
+
+    return json({
+      ok: true,
+      business: updated,
+      updated: { phone: patch.phone, email: business.email, website: patch.website, address: patch.address, city: patch.city },
+      found,
+      note,
+      sourceUrl: place.googleMapsUri || business.source_url || null,
+      sourceEditedAt: null,
+    })
+  }
+
+  if (!business.website) {
+    return json({ ok: true, checked: false, status: 'no_website', message: 'No website on file for this business.' })
+  }
+
+  let websiteUrl
+  try { websiteUrl = new URL(String(business.website)) } catch { websiteUrl = null }
+  if (!websiteUrl || !/^https?:$/.test(websiteUrl.protocol) || isPrivateHost(websiteUrl.hostname)) {
+    return json({ error: 'bad_website', message: 'Website URL not allowed' }, 400)
+  }
+
+  let reachable = false
+  let message = ''
+  try {
+    const res = await fetch(websiteUrl.href, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(12000),
+    })
+    reachable = true
+    try { await res.body?.cancel?.() } catch {}
+    message = `Website host answered a reachability check on ${new Date().toISOString().slice(0, 10)} (HTTP status is not readable cross-origin).`
+  } catch (err) {
+    message = `Website could not be reached: ${err?.name === 'TimeoutError' ? 'request timed out' : String(err?.message || err).slice(0, 120)}.`
+  }
+
+  const status = reachable ? 'website_reachable' : 'website_unreachable'
+  const { score, breakdown } = scoreLead({ ...business, verification_status: status }, {})
+  const updated = await patchBusiness(env, business.id, {
+    verification_status: status,
+    verification_note: message,
+    last_verified_at: new Date().toISOString(),
+    quality_score: score,
+    score_breakdown: breakdown,
+  })
+  if (!updated) return json({ error: 'update_failed', message: 'The update could not be saved.' }, 500)
+
+  return json({ ok: true, checked: true, status, httpStatus: null, message, business: updated })
 }
 
 // SlickPay payments (CIB / Edahabia cards, Algeria).
@@ -608,8 +1055,16 @@ export default {
       return handleUpload(request, env, url)
     }
 
-    if (url.pathname === '/api/places/search' || url.pathname === '/api/places/status') {
-      return handlePlaces(request, env, url)
+    if (url.pathname === '/api/places/status') {
+      return handlePlacesStatus(env)
+    }
+
+    if (url.pathname === '/api/search') {
+      return handleSearch(request, env, url)
+    }
+
+    if (url.pathname === '/api/leads/refresh' || url.pathname === '/api/leads/verify') {
+      return handleLeads(request, env, url)
     }
 
     if (url.pathname === '/api/website/email') {

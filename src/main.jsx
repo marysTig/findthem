@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, HashRouter } from 'react-router-dom'
 import App from './App.jsx'
 import './styles.css'
+import './mobile.css'
 
 // The packaged desktop app is loaded from file://, where path-based routing has
 // no server to fall back on, so it uses hash routes. The web build keeps clean URLs.

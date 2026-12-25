@@ -104,7 +104,7 @@ begin
     raise exception 'NOT_ADMIN';
   end if;
 
-  if p_plan is not null and p_plan not in ('starter', 'growth', 'pro') then
+  if p_plan is not null and p_plan not in ('basic', 'starter', 'growth', 'pro') then
     raise exception 'INVALID_PLAN';
   end if;
 

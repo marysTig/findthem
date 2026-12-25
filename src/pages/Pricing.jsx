@@ -79,7 +79,7 @@ export default function Pricing({ publicPage = false }) {
         <span className="eyebrow">Pricing</span>
         <h1>Plans that scale with your outbound motion</h1>
         <p className="muted">
-          Every live lead costs 5 credits. New accounts start with 10 credits (2 leads), no card required.
+          Every live lead costs 5 credits. New accounts start on the free Base plan with 10 credits (2 leads), no card required.
         </p>
       </section>
 

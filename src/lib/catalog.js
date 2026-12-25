@@ -2,6 +2,8 @@
 
 import { ALL_SUBCATEGORIES, categoryLabel as labelOfCategory } from '../../shared/categories.js'
 
+/** Plan given to a new account: free base plan, no card, no expiry. */
+export const SIGNUP_PLAN = 'basic'
 /** Credits given to a new account: enough for two live leads. */
 export const SIGNUP_CREDITS = 10
 /** Credits charged for one live lead record. */
@@ -10,6 +12,16 @@ export const CREDITS_PER_LEAD = 5
 export const CATEGORIES = ALL_SUBCATEGORIES.map((sub) => ({ key: sub.key, label: sub.name }))
 
 export const PLAN_LIST = [
+  {
+    id: 'basic',
+    name: 'Base',
+    price: 0,
+    credits: 10,
+    leads: 2,
+    tagline: 'Free base plan for new accounts',
+    features: ['10 credits on signup (2 live leads)', 'Basic filters', 'CSV export', 'Private searches & saved leads'],
+    limits: { advancedFilters: false, xlsx: false, lists: false, crm: false, maxResults: 100 },
+  },
   {
     id: 'starter',
     name: 'Starter',

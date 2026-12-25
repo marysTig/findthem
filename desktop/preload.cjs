@@ -15,7 +15,7 @@ contextBridge.exposeInMainWorld('findthem', {
   setPlacesKey: (key) => ipcRenderer.invoke('findthem:set-places-key', key),
   scrapeMaps: (payload) => ipcRenderer.invoke('findthem:scrape-maps', payload),
   placeDetails: (payload) => ipcRenderer.invoke('findthem:place-details', payload),
-  placesSearch: (payload) => ipcRenderer.invoke('findthem:places-search', payload),
+  serverPost: (payload) => ipcRenderer.invoke('findthem:server-post', payload),
   quit: () => ipcRenderer.invoke('findthem:quit'),
   updateCheck: () => ipcRenderer.invoke('findthem:update-check'),
   updateInstall: (payload) => ipcRenderer.invoke('findthem:update-install', payload),

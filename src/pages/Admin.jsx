@@ -15,6 +15,7 @@ const TABS = [
 ]
 
 const PLAN_OPTIONS = [
+  { id: 'basic', name: 'Base' },
   { id: 'starter', name: 'Starter' },
   { id: 'growth', name: 'Growth' },
   { id: 'pro', name: 'Pro' },

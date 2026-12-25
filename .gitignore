@@ -14,6 +14,9 @@ site-dist/
 # local upload token for R2 installer uploads
 .upload-token
 
+# offline Ed25519 key that signs /downloads/version.json (never commit it)
+.update-signing-key.pem
+
 # Supabase access token used by scripts/run-affiliate-sql.mjs
 .supabase-token
 dist-web/

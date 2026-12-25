@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, createPublicKey, verify } from 'node:crypto'
 import { app, BrowserWindow, Menu, ipcMain, safeStorage, shell } from 'electron'
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
+const OFFICIAL_ORIGIN = 'https://agent-fox-web-tw41ao.freebuff.site'
 const isDev = process.argv.includes('--dev')
 const selfTest = process.argv.includes('--self-test')
 const argValue = (name) => {
@@ -189,25 +190,21 @@ ipcMain.handle('findthem:place-details', async (_event, payload = {}) => {
   return placeDetails({ url })
 })
 
-// No key on this computer: the official site runs the Google Places call for us.
-const PLACES_PROXY_URL = 'https://agent-fox-web-tw41ao.freebuff.site/api/places/search'
-ipcMain.handle('findthem:places-search', async (_event, payload = {}) => {
-  const body = {
-    textQuery: String(payload.textQuery || '').slice(0, 300),
-    pageSize: Math.min(Math.max(Number(payload.pageSize) || 20, 1), 20),
-    languageCode: 'en',
-  }
-  if (!body.textQuery) return { ok: false, status: 400, text: '', error: 'textQuery is required' }
-  if (payload.pageToken) body.pageToken = String(payload.pageToken).slice(0, 1000)
+// Search, lead refresh and lead verify run on the official site worker. The
+// main process makes the call so there is no CORS limit from file://.
+ipcMain.handle('findthem:server-post', async (_event, payload = {}) => {
+  const path = String(payload.path || '')
+  if (!/^\/api\/[a-z0-9/_-]+$/i.test(path)) return { ok: false, status: 0, text: '', error: 'Invalid path' }
+  const body = payload.body && typeof payload.body === 'object' ? payload.body : {}
   try {
-    const res = await fetch(PLACES_PROXY_URL, {
+    const res = await fetch(`${OFFICIAL_ORIGIN}${path}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         ...(payload.accessToken ? { Authorization: `Bearer ${payload.accessToken}` } : {}),
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(120000),
     })
     return { ok: res.ok, status: res.status, text: await res.text() }
   } catch (err) {
@@ -236,8 +233,27 @@ ipcMain.handle('findthem:quit', () => app.quit())
 
 // ─── updates ────────────────────────────────────────────────────────────────
 
-const OFFICIAL_ORIGIN = 'https://agent-fox-web-tw41ao.freebuff.site'
 const VERSION_URL = `${OFFICIAL_ORIGIN}/downloads/version.json`
+
+// Public half of the offline update-signing key. The private key stays on the
+// release computer and never goes to the site or the repository.
+const UPDATE_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAz/nk46BN6GLGFhW4bDmi9/h4+QV0/fd1ysVqAJN5ZXk=
+-----END PUBLIC KEY-----`
+
+function verifyManifestSignature(version, sha256, file, signature) {
+  if (!signature) return false
+  try {
+    return verify(
+      null,
+      Buffer.from(`${version}\n${sha256}\n${file}`, 'utf8'),
+      createPublicKey(UPDATE_PUBLIC_KEY),
+      Buffer.from(String(signature), 'base64'),
+    )
+  } catch {
+    return false
+  }
+}
 
 function compareVersions(a, b) {
   const left = String(a || '').split('.').map((n) => Number(n) || 0)
@@ -262,8 +278,18 @@ ipcMain.handle('findthem:update-check', async () => {
     if (!latest || !path) throw new Error('version file is incomplete')
     const url = path.startsWith('http') ? path : `${OFFICIAL_ORIGIN}${path.startsWith('/') ? '' : '/'}${path}`
     const date = typeof manifest.date === 'string' ? manifest.date : ''
-    const sha256 = typeof manifest.sha256 === 'string' ? manifest.sha256 : ''
-    return { current, latest, date, available: compareVersions(latest, current) > 0, url, sha256 }
+    const file = String(manifest.file || path.split('/').pop() || '')
+    const sha256 = typeof manifest.sha256 === 'string' ? manifest.sha256.toLowerCase() : ''
+    const signature = typeof manifest.signature === 'string' ? manifest.signature : ''
+    const available = compareVersions(latest, current) > 0
+    // An update is accepted only when the manifest carries a valid signature
+    // made with the offline release key (the site alone cannot forge one).
+    if (available) {
+      if (!/^[a-f0-9]{64}$/.test(sha256) || !verifyManifestSignature(latest, sha256, file, signature)) {
+        throw new Error('Update manifest signature is not valid')
+      }
+    }
+    return { current, latest, date, available, url, sha256, signed: available ? true : undefined }
   } catch (err) {
     return { current, latest: current, available: false, error: String(err?.message || err) }
   }
@@ -271,10 +297,15 @@ ipcMain.handle('findthem:update-check', async () => {
 
 // Downloads the new installer, starts it, then quits so the installer can
 // replace the running files.
-ipcMain.handle('findthem:update-install', async (event, url) => {
+ipcMain.handle('findthem:update-install', async (event, payload = {}) => {
+  const { url, sha256 } = payload && typeof payload === 'object' ? payload : {}
   const link = String(url || '')
+  const expected = String(sha256 || '').toLowerCase()
   if (!/^https:\/\/agent-fox-web-tw41ao\.freebuff\.site\/downloads\/.+\.exe$/i.test(link)) {
     return { ok: false, error: 'Invalid update link' }
+  }
+  if (!/^[a-f0-9]{64}$/.test(expected)) {
+    return { ok: false, error: 'Missing update checksum' }
   }
   const target = join(app.getPath('temp'), `AGENT-FOX-Update-${Date.now()}.exe`)
   try {

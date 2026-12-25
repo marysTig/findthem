@@ -12,8 +12,8 @@ create table if not exists public.profiles (
   full_name         text,
   company           text,
   country           text,
-  plan              text not null default 'pro',
-  plan_status       text not null default 'trial',
+  plan              text not null default 'basic',
+  plan_status       text not null default 'active',
   trial_ends_at     timestamptz,
   credits_remaining integer not null default 10,
   created_at        timestamptz not null default now()
@@ -140,15 +140,22 @@ grant usage on schema public to anon, authenticated;
 grant select, insert on public.profiles to authenticated;
 
 grant select, insert, update, delete on
-  public.businesses,
   public.searches,
-  public.search_businesses,
-  public.saved_leads,
   public.lead_lists,
   public.lead_list_items,
   public.lead_notes,
   public.exports
   to authenticated;
+
+-- the shared catalogue and the search links are written only by the server
+-- (SECURITY DEFINER functions / service_role)
+grant select on public.businesses to authenticated;
+grant select on public.search_businesses to authenticated;
+
+-- saved leads: rows are inserted by finalize_search / save_leads; the app may
+-- only change the status and the timestamp, never business_id or user_id
+grant select, delete on public.saved_leads to authenticated;
+grant update (status, updated_at) on public.saved_leads to authenticated;
 
 -- the credit ledger is append-only from the app's point of view
 -- (rows are written by spend_credits / the signup trigger, both SECURITY DEFINER)
@@ -253,16 +260,16 @@ begin
     coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)),
     new.raw_user_meta_data->>'company',
     new.raw_user_meta_data->>'country',
-    coalesce(new.raw_user_meta_data->>'plan', 'starter'),
-    'trial',
-    now() + interval '14 days',
+    'basic',
+    'active',
+    null,
     10,
     now()
   )
   on conflict (id) do nothing;
 
   insert into public.credit_ledger (user_id, delta, reason, created_at)
-  values (new.id, 10, 'Trial credits', now());
+  values (new.id, 10, 'Base plan credits', now());
 
   return new;
 end;
@@ -316,6 +323,7 @@ grant execute on function public.spend_credits(integer, text, bigint) to authent
 -- saves new leads and debits credits in one transaction. Already-saved leads
 -- are not billed again. Plan limits and expiry are enforced here.
 create or replace function public.finalize_search(
+  p_user_id uuid,
   p_label text,
   p_country text,
   p_region text,
@@ -334,7 +342,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_user uuid := auth.uid();
+  v_user uuid := p_user_id;
   v_profile public.profiles;
   v_max integer;
   v_item jsonb;
@@ -447,7 +455,57 @@ begin
 end;
 $$;
 
-grant execute on function public.finalize_search(text, text, text, jsonb, jsonb, text, jsonb, text, text, text, jsonb) to authenticated;
+revoke all on function public.finalize_search(uuid, text, text, text, jsonb, jsonb, text, jsonb, text, text, text, jsonb) from public, anon, authenticated;
+grant execute on function public.finalize_search(uuid, text, text, text, jsonb, jsonb, text, jsonb, text, text, text, jsonb) to service_role;
+
+-- ─── save leads (own businesses only) ───────────────────────────────────────
+create or replace function public.save_leads(p_business_ids bigint[])
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_id bigint;
+  v_added integer := 0;
+  v_total integer;
+begin
+  if v_user is null then raise exception 'NOT_AUTHENTICATED'; end if;
+
+  select count(*) into v_total from public.saved_leads where user_id = v_user;
+  if p_business_ids is null or array_length(p_business_ids, 1) is null then
+    return jsonb_build_object('added', 0, 'total', v_total);
+  end if;
+  if array_length(p_business_ids, 1) > 500 then
+    raise exception 'TOO_MANY';
+  end if;
+
+  for v_id in select distinct unnest(p_business_ids) loop
+    if exists (
+      select 1 from public.search_businesses sb
+      join public.searches s on s.id = sb.search_id
+      where sb.business_id = v_id and s.user_id = v_user
+    ) or exists (
+      select 1 from public.saved_leads sl
+      where sl.business_id = v_id and sl.user_id = v_user
+    ) then
+      insert into public.saved_leads (user_id, business_id, status, created_at, updated_at)
+      values (v_user, v_id, 'new', now(), now())
+      on conflict (user_id, business_id) do nothing;
+      if found then
+        v_added := v_added + 1;
+      end if;
+    end if;
+  end loop;
+
+  select count(*) into v_total from public.saved_leads where user_id = v_user;
+  return jsonb_build_object('added', v_added, 'total', v_total);
+end;
+$$;
+
+revoke all on function public.save_leads(bigint[]) from public, anon, authenticated;
+grant execute on function public.save_leads(bigint[]) to authenticated;
 
 -- ─── SlickPay invoices: one row per invoice, applied atomically ─────────────
 create table if not exists public.slickpay_invoices (
