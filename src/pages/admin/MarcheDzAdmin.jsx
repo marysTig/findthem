@@ -284,7 +284,7 @@ export default function MarcheDzAdmin() {
                     <tr key={g.id}>
                       <td>
                         <div className="row gap-8">
-                          <img className="row-thumb" src={g.image || marcheCategoryImage(g.category, g.name)} alt="" loading="lazy" />
+                          <img className="row-thumb" src={g.image || marcheCategoryImage(g.category)} alt="" loading="lazy" />
                           <div>
                             <strong>{g.name}</strong>
                             {g.description ? <><br /><span className="small muted">{g.description.slice(0, 70)}{g.description.length > 70 ? '…' : ''}</span></> : null}

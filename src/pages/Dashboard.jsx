@@ -145,7 +145,7 @@ export default function Dashboard() {
                   <span className="row" style={{ gap: 10, minWidth: 0 }}>
                     <img
                       className="row-thumb"
-                      src={g.image || marcheCategoryImage(g.category, g.name)}
+                      src={g.image || marcheCategoryImage(g.category)}
                       alt=""
                       loading="lazy"
                     />

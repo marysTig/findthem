@@ -44,11 +44,12 @@ const RULES = [
   [/femme|dame|robe|vetement|hijab|abaya|mode/, vetementsFemmes],
 ]
 
-export function marcheCategoryImage(category, name = '') {
-  const haystack = `${normalize(category)} ${normalize(name)}`
-  if (/^tous les produits\b/.test(normalize(category))) return tousProduits
+export function marcheCategoryImage(category) {
+  // The photo depends on the category only, never on the group name.
+  const value = normalize(category)
+  if (/^tous les produits\b/.test(value)) return tousProduits
   for (const [pattern, image] of RULES) {
-    if (pattern.test(haystack)) return image
+    if (pattern.test(value)) return image
   }
   return tousProduits
 }

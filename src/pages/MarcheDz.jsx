@@ -4,7 +4,7 @@ import { marcheCategoryImage } from '../lib/marcheImages.js'
 import { Card, EmptyState, Icon, Modal, Pagination, Spinner, useToast } from '../components.jsx'
 
 function GroupMedia({ group }) {
-  const src = group.image || marcheCategoryImage(group.category, group.name)
+  const src = group.image || marcheCategoryImage(group.category)
   if (src) {
     return <img className="marche-media-img" src={src} alt={group.category ? `${group.name} — ${group.category}` : group.name} loading="lazy" />
   }
