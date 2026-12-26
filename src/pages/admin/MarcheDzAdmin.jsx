@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, fmtDate, fmtDA, numberFmt } from '../../api.js'
 import { Card, CardHeader, EmptyState, Icon, Pagination, Spinner, useToast } from '../../components.jsx'
 import { buildGroupRows, importGroupRows } from '../../lib/marcheCsv.js'
+import { marcheCategoryImage } from '../../lib/marcheImages.js'
 
 export default function MarcheDzAdmin() {
   const toast = useToast()
@@ -283,7 +284,7 @@ export default function MarcheDzAdmin() {
                     <tr key={g.id}>
                       <td>
                         <div className="row gap-8">
-                          {g.image ? <img className="row-thumb" src={g.image} alt="" loading="lazy" /> : <span className="row-thumb row-thumb-empty" />}
+                          <img className="row-thumb" src={g.image || marcheCategoryImage(g.category, g.name)} alt="" loading="lazy" />
                           <div>
                             <strong>{g.name}</strong>
                             {g.description ? <><br /><span className="small muted">{g.description.slice(0, 70)}{g.description.length > 70 ? '…' : ''}</span></> : null}

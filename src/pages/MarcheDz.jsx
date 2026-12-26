@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, fmtDA, numberFmt } from '../api.js'
+import { marcheCategoryImage } from '../lib/marcheImages.js'
 import { Card, EmptyState, Icon, Modal, Pagination, Spinner, useToast } from '../components.jsx'
 
 function GroupMedia({ group }) {
-  if (group.image) {
-    return <img className="marche-media-img" src={group.image} alt={group.name} loading="lazy" />
+  const src = group.image || marcheCategoryImage(group.category, group.name)
+  if (src) {
+    return <img className="marche-media-img" src={src} alt={group.category ? `${group.name} — ${group.category}` : group.name} loading="lazy" />
   }
   const letter = (group.name || '?').trim().slice(0, 1).toUpperCase()
   return (

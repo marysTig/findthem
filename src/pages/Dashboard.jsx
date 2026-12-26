@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, fmtDateTime, numberFmt, fmtDA } from '../api.js'
 import { Card, EmptyState, Icon, Spinner } from '../components.jsx'
+import { marcheCategoryImage } from '../lib/marcheImages.js'
 import fox from '../fox.webp'
 
 function ago(value) {
@@ -141,13 +142,21 @@ export default function Dashboard() {
             <ul className="stack gap-8" style={{ margin: '12px 0 0', padding: 0, listStyle: 'none' }}>
               {groups.map((g) => (
                 <li key={g.id} className="row between" style={{ gap: 12 }}>
-                  <span>
-                    <strong>{g.name}</strong>
-                    <small className="muted" style={{ display: 'block' }}>
-                      {g.supplier ? `${g.supplier} · ` : ''}
-                      {g.wilaya ? `${g.wilaya} · ` : ''}
-                      {g.price != null ? fmtDA(g.price) : 'Prix sur demande'}
-                    </small>
+                  <span className="row" style={{ gap: 10, minWidth: 0 }}>
+                    <img
+                      className="row-thumb"
+                      src={g.image || marcheCategoryImage(g.category, g.name)}
+                      alt=""
+                      loading="lazy"
+                    />
+                    <span>
+                      <strong>{g.name}</strong>
+                      <small className="muted" style={{ display: 'block' }}>
+                        {g.supplier ? `${g.supplier} · ` : ''}
+                        {g.wilaya ? `${g.wilaya} · ` : ''}
+                        {g.price != null ? fmtDA(g.price) : 'Prix sur demande'}
+                      </small>
+                    </span>
                   </span>
                   <Link to="/app/marche-dz" className="btn btn-ghost btn-sm">Open</Link>
                 </li>
