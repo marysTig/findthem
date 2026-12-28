@@ -25,7 +25,7 @@ export const PLAN_LIST = [
   {
     id: 'starter',
     name: 'Starter',
-    price: 19,
+    price: 5000,
     credits: 100,
     leads: 20,
     tagline: 'For testing a market',
@@ -35,7 +35,7 @@ export const PLAN_LIST = [
   {
     id: 'growth',
     name: 'Growth',
-    price: 39,
+    price: 10000,
     credits: 300,
     leads: 60,
     tagline: 'For active outbound teams',
@@ -45,7 +45,7 @@ export const PLAN_LIST = [
   {
     id: 'pro',
     name: 'Pro',
-    price: 79,
+    price: 20000,
     credits: 1000,
     leads: 200,
     tagline: 'Full prospecting workspace',

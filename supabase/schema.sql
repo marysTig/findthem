@@ -517,6 +517,19 @@ create table if not exists public.slickpay_invoices (
 );
 alter table public.slickpay_invoices enable row level security;
 
+-- ─── Pending SlickPay invoices: user and plan kept at checkout time ─────────
+-- The worker reads this row to apply a paid invoice even when SlickPay does
+-- not echo the invoice metadata. It is cleared once the plan is applied.
+create table if not exists public.slickpay_pending (
+  invoice_id text primary key,
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  plan       text not null,
+  credits    integer not null,
+  created_at timestamptz not null default now()
+);
+alter table public.slickpay_pending enable row level security;
+grant select, insert, update, delete on public.slickpay_pending to service_role;
+
 create or replace function public.apply_paid_invoice(
   p_invoice_id text,
   p_user_id uuid,

@@ -905,23 +905,101 @@ async function applyPaidInvoice(env, invoiceId, userId, planId) {
   return { ok: true, already: Boolean(result?.already), plan: planId }
 }
 
+// Reads the invoice status from SlickPay's show response.
+// The endpoint returns { success, completed, data }, and data can be a JSON
+// string or an object, so we accept both shapes and look for completed in both.
+function readInvoiceShow(raw) {
+  const root = raw && typeof raw === 'object' ? raw : {}
+  let inner = root.data ?? root.invoice ?? root
+  if (typeof inner === 'string') {
+    try {
+      inner = JSON.parse(inner)
+    } catch {
+      inner = {}
+    }
+  }
+  if (!inner || typeof inner !== 'object') inner = {}
+  const isTrue = (v) => v === 1 || v === true || v === '1' || v === 'true'
+  const completed = isTrue(root.completed) || isTrue(inner.completed) || isTrue(root.paid) || isTrue(inner.paid)
+  return { completed, root, inner }
+}
+
+// Finds the user and plan in the invoice metadata, when SlickPay echoes it.
+function readInvoiceMeta(root, inner) {
+  const raws = [inner.meta_data, root.meta_data, root.webhook_meta_data, inner.webhook_meta_data, inner.meta, root.meta]
+  for (let rawMeta of raws) {
+    let meta = rawMeta
+    if (typeof meta === 'string') {
+      try {
+        meta = JSON.parse(meta)
+      } catch {
+        continue
+      }
+    }
+    if (!meta || typeof meta !== 'object') continue
+    const rows = Array.isArray(meta) ? meta : Array.isArray(meta.webhook_meta_data) ? meta.webhook_meta_data : []
+    const info = rows[0]
+    if (info && typeof info === 'object' && (info.user_id || info.plan)) {
+      return {
+        userId: String(info.user_id || ''),
+        planId: String(info.plan || ''),
+        signature: meta.signature != null ? String(meta.signature) : '',
+      }
+    }
+  }
+  return null
+}
+
+// Pending invoices are saved at checkout time. This keeps the user and the
+// plan on our side, even when SlickPay does not echo the metadata back.
+async function savePendingInvoice(env, invoiceId, userId, planId, credits) {
+  return supabaseRest(env, '/slickpay_pending', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates' },
+    body: JSON.stringify({ invoice_id: String(invoiceId), user_id: String(userId), plan: planId, credits }),
+  })
+}
+
+async function getPendingInvoice(env, invoiceId) {
+  const res = await supabaseRest(env, `/slickpay_pending?invoice_id=eq.${encodeURIComponent(String(invoiceId))}&limit=1`)
+  if (!res.ok || !Array.isArray(res.data) || !res.data[0]) return null
+  const row = res.data[0]
+  return { userId: String(row.user_id || ''), planId: String(row.plan || ''), credits: Number(row.credits || 0) }
+}
+
+async function listPendingInvoices(env, userId) {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  const query = `/slickpay_pending?user_id=eq.${encodeURIComponent(userId)}&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=10`
+  const res = await supabaseRest(env, query)
+  return res.ok && Array.isArray(res.data) ? res.data.map((row) => String(row.invoice_id)) : []
+}
+
+async function clearPendingInvoice(env, invoiceId) {
+  await supabaseRest(env, `/slickpay_pending?invoice_id=eq.${encodeURIComponent(String(invoiceId))}`, { method: 'DELETE' })
+}
+
 // Checks the invoice with SlickPay, then applies the plan when it is paid.
 async function settleInvoice(env, invoiceId, expectedUserId) {
   const show = await slickpayFetch(env, `/users/invoices/${encodeURIComponent(invoiceId)}`)
   if (!show.ok || !show.data) return { paid: false, error: 'invoice_lookup_failed' }
-  const invoice = show.data.data || show.data.invoice || show.data
-  if (Number(invoice.completed) !== 1) return { paid: false }
-  const meta = invoice.meta_data || {}
+  const { completed, root, inner } = readInvoiceShow(show.data)
+  if (!completed) return { paid: false }
+  const meta = readInvoiceMeta(root, inner)
+  const pending = await getPendingInvoice(env, invoiceId)
   const expectedSig = env.SLICKPAY_WEBHOOK_SIGNATURE || ''
-  if (expectedSig && meta.signature !== expectedSig) return { paid: false, error: 'bad_signature' }
-  const rows = Array.isArray(meta.webhook_meta_data) ? meta.webhook_meta_data : []
-  const info = rows[0] || {}
-  const userId = String(info.user_id || '')
-  const planId = String(info.plan || '')
+  if (expectedSig && meta?.signature && meta.signature !== expectedSig) return { paid: false, error: 'bad_signature' }
+  const userId = String(meta?.userId || pending?.userId || '')
+  const planId = String(meta?.planId || pending?.planId || '')
   if (!userId || !SLICKPAY_PLANS[planId]) return { paid: false, error: 'bad_invoice_meta' }
   if (expectedUserId && userId !== expectedUserId) return { paid: false, error: 'user_mismatch' }
+  const plan = SLICKPAY_PLANS[planId]
+  const amount = Number(inner.amount ?? root.amount)
+  if (Number.isFinite(amount) && amount > 0 && Math.abs(amount - plan.price) > 0.01) {
+    return { paid: false, error: 'amount_mismatch' }
+  }
   const applied = await applyPaidInvoice(env, invoiceId, userId, planId)
   if (!applied.ok) return { paid: false, error: applied.reason }
+  clearPendingInvoice(env, invoiceId).catch(() => {})
   return { paid: true, plan: planId }
 }
 
@@ -952,9 +1030,17 @@ async function handleSlickPay(request, env, url) {
 
   if (url.pathname === '/api/slickpay/verify') {
     const invoiceId = String(body.invoiceId || '')
-    if (!invoiceId) return json({ error: 'invoiceId is required' }, 400)
-    const result = await settleInvoice(env, invoiceId, user.id)
-    return json(result)
+    if (invoiceId) {
+      const result = await settleInvoice(env, invoiceId, user.id)
+      return json(result)
+    }
+    // No invoice id on the return page: check the user's recent pending invoices.
+    const ids = await listPendingInvoices(env, user.id)
+    for (const id of ids) {
+      const result = await settleInvoice(env, id, user.id)
+      if (result.paid) return json(result)
+    }
+    return json({ paid: false })
   }
 
   if (url.pathname === '/api/slickpay/checkout') {
@@ -993,6 +1079,7 @@ async function handleSlickPay(request, env, url) {
       const message = data.message || (Array.isArray(data.errors) ? data.errors.join(' ') : '') || 'SlickPay refused the payment request.'
       return json({ error: message }, 502)
     }
+    await savePendingInvoice(env, data.id, user.id, planId, plan.credits).catch(() => {})
     return json({ id: data.id, url: data.url, amount: plan.price, currency: 'DZD' })
   }
 

@@ -25,11 +25,13 @@ export default function Billing() {
   // Back from the SlickPay payment page: check the invoice with the server.
   // The server also receives a webhook, so the plan is applied only once.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('slickpay') !== 'return') return
-    const invoiceId = params.get('invoice_id') || params.get('invoiceId') || ''
+    const rawSearch = window.location.search || ''
+    const params = new URLSearchParams(rawSearch)
+    const idFromRaw = rawSearch.match(/invoice_id(?:=|%3D)([A-Za-z0-9_-]+)/i)
+    const invoiceId = params.get('invoice_id') || params.get('invoiceId') || (idFromRaw ? idFromRaw[1] : '')
+    const isReturn = rawSearch.includes('slickpay=return') || Boolean(invoiceId)
+    if (!isReturn) return
     window.history.replaceState({}, '', '/app/billing')
-    if (!invoiceId) return
     setVerifying(true)
     verifySlickPayPayment({ invoiceId })
       .then((res) => {
@@ -39,6 +41,7 @@ export default function Billing() {
           load()
         } else {
           toast.push('Payment not confirmed yet. If you paid, reload this page in a moment.', 'error')
+          load()
         }
       })
       .catch((err) => toast.push(err.message, 'error'))
