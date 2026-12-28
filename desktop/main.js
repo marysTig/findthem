@@ -163,7 +163,7 @@ ipcMain.handle('findthem:set-places-key', (_event, value) => {
 
 // Engine 2: Google Maps read in a headless browser (used when no API key is set).
 ipcMain.handle('findthem:scrape-maps', async (_event, payload = {}) => {
-  const { search } = await import('../server/providers/googleMaps.js')
+  const { search } = await import('./providers/googleMaps.js')
   const result = await search({
     country: payload.country || null,
     region: payload.region || null,
@@ -177,7 +177,7 @@ ipcMain.handle('findthem:scrape-maps', async (_event, payload = {}) => {
 
 ipcMain.handle('findthem:place-details', async (_event, payload = {}) => {
   if (payload.source === 'google_places') {
-    const { placeDetails } = await import('../server/providers/googlePlaces.js')
+    const { placeDetails } = await import('./providers/googlePlaces.js')
     return placeDetails({ placeId: payload.sourceId, apiKey: placesKey() })
   }
   const url = String(payload.sourceUrl || '')
@@ -186,7 +186,7 @@ ipcMain.handle('findthem:place-details', async (_event, payload = {}) => {
   const host = parsed.hostname.toLowerCase()
   const allowed = (host === 'www.google.com' || host === 'maps.google.com') && parsed.pathname.startsWith('/maps')
   if (!allowed || parsed.protocol !== 'https:') throw new Error('Source URL not allowed')
-  const { placeDetails } = await import('../server/providers/googleMaps.js')
+  const { placeDetails } = await import('./providers/googleMaps.js')
   return placeDetails({ url })
 })
 

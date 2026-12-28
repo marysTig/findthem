@@ -3,7 +3,7 @@ import { supabase } from './supabase.js'
 import { CATEGORIES, PLANS, PLAN_LIST, PAYMENT_STATUS, categoryLabel, limitsOf, can, CREDITS_PER_LEAD, SIGNUP_CREDITS, SIGNUP_PLAN } from './lib/catalog.js'
 import { scoreBand } from './lib/scoring.js'
 import { placesConfigured, mapsConfigured } from './lib/providers.js'
-import { COUNTRIES } from '../server/geo.js'
+import { COUNTRIES } from './lib/geo.js'
 
 /**
  * Supabase-native API layer.

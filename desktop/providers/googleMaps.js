@@ -8,7 +8,7 @@
 // Google Chrome). No extra browser download is needed.
 
 import { createRequire } from 'node:module'
-import { categoryLabel } from '../plans.js'
+import { categoryLabel } from '../../shared/categories.js'
 
 export const key = 'google_maps'
 export const label = 'Google Maps (browser)'

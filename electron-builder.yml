@@ -9,7 +9,6 @@ directories:
 files:
   - dist/**
   - desktop/**
-  - server/**
   - shared/**
   - build/icon.png
   - package.json

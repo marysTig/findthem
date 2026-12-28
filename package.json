@@ -11,11 +11,8 @@
   },
   "main": "desktop/main.js",
   "scripts": {
-    "dev:server": "bun --watch server/index.js",
     "dev:web": "vite --host 127.0.0.1 --port 5173",
     "build": "vite build",
-    "start": "bun server/index.js",
-    "smoke": "bun run scripts/smoke.js",
     "icon": "node scripts/make-icon.mjs",
     "desktop": "electron .",
     "desktop:dev": "electron . --dev",

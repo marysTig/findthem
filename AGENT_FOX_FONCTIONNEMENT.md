@@ -1,7 +1,7 @@
 # AGENT FOX — Fonctionnement complet
 
-**Version :** 1.0.4  
-**Date :** 23 décembre 2026  
+**Version :** 1.0.5  
+**Date :** 28 décembre 2026  
 **Produit :** AGENT FOX — plateforme de prospection B2B et marketing d'affiliation (marché algérien)  
 **Site :** https://agent-fox-web-tw41ao.freebuff.site/
 
@@ -34,15 +34,18 @@ L'application est multi-utilisateurs. Chaque compte possède des crédits qui so
 
 ### 2.2 Backend web (site worker)
 
-- Cloudflare Worker (`site-worker/agent-fox-worker.js`) sert l'application et les API.
-- Supabase (PostgreSQL) pour les données et l'authentification.
-- Google Places API (proxy côté worker, clé secrète) pour les données d'entreprises.
+- Cloudflare Worker (`site-worker/agent-fox-worker.js`) sert l'application (`web-dist/`) et les API.
+- Supabase (PostgreSQL + Auth + RLS) pour les données et l'authentification ; le navigateur appelle Supabase directement avec la clé publique.
+- Google Places API (proxy côté worker, clé secrète) pour la recherche d'entreprises.
 - SlickPay (paiements par carte CIB/Edahabia en DZD) pour la facturation.
+- Bucket R2 pour l'installateur Windows (`/downloads/…exe`).
 
-### 2.3 Backend desktop (optionnel)
+### 2.3 Application desktop
 
-- Serveur Bun + SQLite (`server/index.js`) pour la version desktop locale.
-- Même interface React, données locales par utilisateur.
+- Electron (`desktop/main.js`) avec la même interface React et un pont sécurisé (`desktop/preload.cjs`).
+- Moteurs de recherche dans `desktop/providers/` (Google Places, Google Maps dans le navigateur).
+- Mises à jour automatiques vérifiées par signature (clé Ed25519).
+- Aucun serveur local : l'application utilise les mêmes API que le site.
 
 ### 2.4 Applications
 
@@ -80,7 +83,7 @@ La racine `/` affiche un aperçu du tableau de bord pour les visiteurs ; toute a
 - L'utilisateur crée un compte avec nom, email, mot de passe, entreprise et pays.
 - Supabase Auth crée l'utilisateur.
 - Le profil est créé avec **10 crédits bonus** (soit 2 leads gratuits, car 1 lead = 5 crédits).
-- Le plan par défaut est `pro` en statut `trial`.
+- Le plan par défaut est `basic` (plan Base gratuit, sans expiration) en statut `active`.
 
 ### 4.2 Connexion / déconnexion
 
@@ -118,15 +121,11 @@ La racine `/` affiche un aperçu du tableau de bord pour les visiteurs ; toute a
 - **Nombre de résultats** (10, 25, 50, 100, 200 selon le plan).
 - **Filtres avancés** (Growth et plus) : site web, téléphone, email, score minimum.
 
-### 5.2 Fournisseurs de données
+### 5.2 Source des données
 
-| Fournisseur | Condition | Export commercial |
-|---|---|---|
-| Google Places API | Clé `GOOGLE_PLACES_API_KEY` définie | Oui |
-| Google Maps (navigateur) | Pas de clé ; Playwright ouvre Edge/Chrome | Non (marqué) |
-| Demo | Aucun moteur ne répond | Oui, mais données d'exemple marquées |
-
-Avec `DATA_PROVIDER=auto`, les moteurs sont essayés dans l'ordre ; le premier qui renvoie des résultats gagne. Les enregistrements demo sont préfixés `[Demo]` et marqués dans l'interface et dans chaque ligne exportée.
+- **Web (worker)** : Google Places API via `/api/search` ; la clé `GOOGLE_PLACES_API_KEY` reste secrète côté worker. Aucune donnée de démonstration n'est générée.
+- **Desktop** : Google Places avec la clé de l'utilisateur ou le moteur Google Maps dans le navigateur (`desktop/providers/`).
+- Les emails sont collectés seulement s'ils sont publics ; rien n'est inventé.
 
 ### 5.3 Crédits
 
@@ -141,9 +140,10 @@ Avec `DATA_PROVIDER=auto`, les moteurs sont essayés dans l'ordre ; le premier q
 - Fiche détaillée (drawer) avec explication du score et vérification du site web.
 - Source, statut de vérification, score, dernière vérification.
 
-### 5.5 Vérification de site web
+### 5.5 Vérification de site web et email
 
-- Une vérification HTTP réelle (`POST /api/businesses/:id/verify`) est nécessaire pour revendiquer l'accessibilité d'un site. Rien n'est deviné.
+- La vérification passe par le worker (`POST /api/leads/verify`) : test HTTP réel avant de déclarer un site accessible. Rien n'est deviné.
+- L'email public est recherché par le worker (`POST /api/website/email`) sur le site de l'entreprise et enregistré seulement s'il est public.
 
 ---
 
@@ -178,6 +178,7 @@ Avec `DATA_PROVIDER=auto`, les moteurs sont essayés dans l'ordre ; le premier q
 
 | Plan | Prix (DZD/mois) | Crédits | Leads équivalents |
 |---|---|---|---|
+| Base | 0 (gratuit) | 10 | 2 |
 | Starter | 5 000 | 100 | 20 |
 | Growth | 10 000 | 300 | 60 |
 | Pro | 20 000 | 1 000 | 200 |
@@ -196,10 +197,10 @@ Les prix sont en dinars algériens (DZD). Le paiement se fait par carte CIB/Edah
 2. Le navigateur appelle `/api/slickpay/checkout` avec le jeton d'accès.
 3. Le worker crée une facture SlickPay (montant en DZD) et renvoie l'URL de paiement.
 4. L'utilisateur est redirigé vers la page de paiement SlickPay (SATIM/CIB).
-5. Au retour, le worker vérifie la facture via `GET` SlickPay avec la clé publique.
-6. Vérifications : `completed === 1`, signature dans `meta_data`, `webhook_meta_data[0]` contient `user_id` et `plan`.
-7. Si payé : mise à jour idempotente du profil (plan, statut `active`, crédits) + insertion dans `credit_ledger`.
-8. Le webhook `/api/slickpay/webhook` déclenche aussi la vérification (la facture est toujours relue depuis SlickPay).
+5. Lors du checkout, le worker enregistre l'utilisateur et le plan dans `slickpay_pending` (source de vérité). Au retour sur Billing, le site appelle `/api/slickpay/verify` ; le worker relit la facture chez SlickPay (`completed` à la racine ou dans les données internes).
+6. Contrôles : montant = prix du plan, utilisateur = utilisateur connecté, signature webhook si elle est présente et configurée. Si l'identifiant de facture manque, le worker vérifie les factures en attente du compte des dernières 24 h.
+7. Si payé : application idempotente (`apply_paid_invoice`) — plan, statut `active`, crédits, ligne `credit_ledger` — puis la ligne en attente est supprimée.
+8. Le webhook `/api/slickpay/webhook` fait la même vérification (la facture est toujours relue depuis SlickPay).
 
 Aucun paiement n'est simulé : le plan change uniquement après confirmation par SlickPay.
 
@@ -312,14 +313,15 @@ La décomposition est renvoyée avec chaque lead et affichée dans la fiche. Les
 
 ## 13. Modèle de données
 
-Tables principales (Supabase / SQLite) :
+Tables principales (Supabase / PostgreSQL, schéma dans `supabase/schema.sql`) :
 
-- `users`, `sessions`, `profiles` (plan, statut, crédits, rôle admin).
-- `subscriptions`, `credit_ledger` (journal des crédits).
+- `profiles` (plan, statut, crédits, rôle admin).
+- `credit_ledger` (journal des crédits).
 - `searches`, `businesses`, `search_businesses`.
 - `saved_leads`, `lead_lists`, `lead_list_items`, `lead_notes`.
-- `exports`, `providers`, `geo_cache`.
-- Affiliate : `affiliate_products`, `affiliate_orders`, `affiliate_order_events`, `delivery_rates`.
+- `exports`.
+- Paiement : `slickpay_invoices`, `slickpay_pending`.
+- Affiliate : `affiliate_products`, `affiliate_orders`, `affiliate_order_events`, `delivery_rates`, `wilayas`, `communes`.
 - Marché : `marche_groups`.
 
 Toutes les lignes appartenant à un utilisateur sont filtrées par `user_id` dans chaque requête.
@@ -333,15 +335,21 @@ Toutes les lignes appartenant à un utilisateur sont filtrées par `user_id` dan
 - Les clés API (Google Places, SlickPay, Supabase service role) restent côté serveur.
 - Le navigateur ne voit jamais la clé SlickPay.
 - Origine vérifiée (`sameOrigin`) pour les endpoints sensibles.
+- RLS activée sur toutes les tables : chaque utilisateur ne voit que ses propres lignes. La table inutilisée `cars` est fermée (RLS sans règle, droits retirés à `anon` et `authenticated`).
 
 ### 14.2 Variables d'environnement principales
 
+Secrets du worker (site) :
 - `GOOGLE_PLACES_API_KEY`
-- `GOOGLE_MAPS_CHANNELS`, `GOOGLE_MAPS_HEADLESS`, `GOOGLE_MAPS_DETAIL_MAX`
 - `SLICKPAY_PUBLIC_KEY`, `SLICKPAY_WEBHOOK_SIGNATURE`
 - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
-- `APP_ORIGIN` / origine du site
 - `UPLOAD_TOKEN` (upload de l'installateur)
+
+Variables publiques du navigateur (`.env`) :
+- `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `VITE_PAYMENT_CONTACT_EMAIL`
+
+Desktop : `GOOGLE_PLACES_API_KEY` (facultatif) ou la clé enregistrée dans les réglages ; `GOOGLE_MAPS_CHANNELS`, `GOOGLE_MAPS_HEADLESS`, `GOOGLE_MAPS_DETAIL_MAX` pour le moteur Google Maps.
 
 ### 14.3 Paiements
 
@@ -353,8 +361,8 @@ Toutes les lignes appartenant à un utilisateur sont filtrées par `user_id` dan
 ## 15. Applications desktop et web
 
 - **Web** : site public, aperçu du tableau de bord à la racine, actions demandent la connexion.
-- **Desktop** : application Electron (Windows/macOS) avec mises à jour automatiques.
-- L'installateur Windows est servi depuis le bucket R2 du site avec support des plages (téléchargement reprenable).
+- **Desktop** : application Electron (Windows/macOS), version actuelle 1.0.5, avec mises à jour automatiques signées (clé Ed25519).
+- L'installateur Windows est servi depuis le bucket R2 du site avec support des plages (téléchargement reprenable). Le fichier `/downloads/version.json` est signé avec la clé de mise à jour.
 
 ---
 
@@ -370,4 +378,4 @@ Toutes les lignes appartenant à un utilisateur sont filtrées par `user_id` dan
 
 ---
 
-*Document généré pour AGENT FOX v1.0.4 — 23 décembre 2026.*
+*Document généré pour AGENT FOX v1.0.5 — 28 décembre 2026.*

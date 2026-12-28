@@ -3,7 +3,7 @@
 // The key comes from GOOGLE_PLACES_API_KEY, or from the caller (desktop app).
 // Only fields returned by Google are stored; nothing is invented.
 
-import { categoryLabel } from '../plans.js'
+import { categoryLabel } from '../../shared/categories.js'
 
 export const key = 'google_places'
 export const label = 'Google Places API'
