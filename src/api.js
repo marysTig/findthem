@@ -559,7 +559,7 @@ const csvCell = (value) => {
   // Prevent CSV/Excel formula injection, but keep phone numbers such as +213...
   const phone = /^\+\d[\d\s().-]{5,}$/.test(s)
   if (/^[=+\-@\t\r]/.test(s) && !phone) s = "'" + s
-  return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
 const slug = (value) =>
@@ -1003,9 +1003,10 @@ export async function downloadExport(payload) {
     const bytes = XLSX.write(book, { type: 'array', bookType: 'xlsx', cellStyles: true })
     blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
   } else {
-    const header = COLUMNS.map(([, h]) => csvCell(h)).join(',')
-    const body = rows.map((r) => COLUMNS.map(([key]) => csvCell(r[key])).join(','))
-    blob = new Blob(['\uFEFF' + [header, ...body].join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' })
+    // Semicolon + "sep=;" line: Excel in French opens the columns correctly.
+    const header = COLUMNS.map(([, h]) => csvCell(h)).join(';')
+    const body = rows.map((r) => COLUMNS.map(([key]) => csvCell(r[key])).join(';'))
+    blob = new Blob(['\uFEFF' + 'sep=;\r\n' + [header, ...body].join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' })
   }
 
   triggerDownload(blob, filename)
