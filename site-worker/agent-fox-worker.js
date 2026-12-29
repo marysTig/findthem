@@ -545,7 +545,18 @@ async function handleSearch(request, env, url) {
   const planMax = profile.plan === 'pro' ? 500 : profile.plan === 'growth' ? 300 : 100
   const requested = Math.min(Math.max(Number(input.limit) || 25, 1), planMax)
   const affordable = Math.max(1, Math.floor(credits / 5))
-  const fetchLimit = Math.min(requested, affordable)
+  const maxKeep = Math.min(requested, affordable)
+
+  // Advanced filters (Growth and Pro only, same rule as the app).
+  const filters = input.filters && typeof input.filters === 'object' ? input.filters : {}
+  const fieldFilters = ['hasWebsite', 'hasPhone', 'hasEmail'].some((k) => filters[k] === 'yes' || filters[k] === 'no')
+  const minScore = Math.max(0, Math.min(100, Number(filters.minScore) || 0))
+  const wantsAdvanced = fieldFilters || minScore > 0
+  if (wantsAdvanced && !['growth', 'pro'].includes(profile.plan)) {
+    return json({ error: 'plan_required', message: 'Les filtres avancés font partie du plan Growth. Passez au plan Growth pour les débloquer.' }, 403)
+  }
+  // With filters on, read more candidates so enough matching leads remain.
+  const fetchLimit = Math.min(maxKeep * (wantsAdvanced ? 3 : 1), 200)
 
   let records
   try {
@@ -580,12 +591,9 @@ async function handleSearch(request, env, url) {
   const placeLabel = [cities[0], region, country].filter(Boolean).join(', ') || 'Monde entier'
   const what = customCategory || terms.map((t) => t.term).join(', ') || (keyword ? `“${keyword}”` : 'Toutes catégories')
   const label = `${what} — ${placeLabel}`.slice(0, 200)
-  const note = records.length
-    ? `Données réelles. ${records.length} fiche(s) d’entreprise trouvée(s) pour « ${placeLabel} ».`
-    : `Aucune entreprise trouvée pour « ${placeLabel} ». Essayez une autre catégorie, une ville plus grande ou un mot-clé.`
 
   const scoringCtx = { categories, keyword, country, region, city: cities[0] || '' }
-  const rows = records.map((record) => {
+  let rows = records.map((record) => {
     const { score, breakdown } = scoreLead(record, scoringCtx)
     return {
       source: record.source,
@@ -612,6 +620,24 @@ async function handleSearch(request, env, url) {
     }
   })
 
+  // Apply the advanced filters before saving: only matching leads are saved
+  // and charged. The same filters stay adjustable on the results table.
+  if (filters.hasWebsite === 'yes' || filters.hasWebsite === 'no') {
+    rows = rows.filter((r) => (filters.hasWebsite === 'yes' ? Boolean(r.website) : !r.website))
+  }
+  if (filters.hasPhone === 'yes' || filters.hasPhone === 'no') {
+    rows = rows.filter((r) => (filters.hasPhone === 'yes' ? Boolean(r.phone) : !r.phone))
+  }
+  if (filters.hasEmail === 'yes' || filters.hasEmail === 'no') {
+    rows = rows.filter((r) => (filters.hasEmail === 'yes' ? Boolean(r.email) : !r.email))
+  }
+  if (minScore > 0) rows = rows.filter((r) => Number(r.quality_score || 0) >= minScore)
+  rows = rows.slice(0, maxKeep)
+
+  const note = rows.length
+    ? `Données réelles. ${rows.length} fiche(s) d’entreprise trouvée(s) pour « ${placeLabel} ».`
+    : `Aucune entreprise trouvée pour « ${placeLabel} ». Essayez une autre catégorie, une ville plus grande, un mot-clé ou des filtres plus larges.`
+
   const finalized = await supabaseRest(env, '/rpc/finalize_search', {
     method: 'POST',
     body: JSON.stringify({
@@ -622,7 +648,7 @@ async function handleSearch(request, env, url) {
       p_cities: cities,
       p_categories: categories,
       p_keyword: keyword || null,
-      p_filters: input.filters && typeof input.filters === 'object' ? input.filters : {},
+      p_filters: { hasWebsite: filters.hasWebsite || 'any', hasPhone: filters.hasPhone || 'any', hasEmail: filters.hasEmail || 'any', minScore },
       p_provider: 'google_places',
       p_mode: 'live',
       p_notes: note,

@@ -11,11 +11,11 @@ const blankFilters = {
   q: '', hasWebsite: 'any', hasPhone: 'any', hasEmail: 'any', minScore: 0, dedupe: false,
 }
 
-function FilterSelect({ label, value, onChange, options }) {
+function FilterSelect({ label, value, onChange, options, disabled = false }) {
   return (
     <label className="mini-field">
       <span>{label}</span>
-      <select className="input input-sm" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select className="input input-sm" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </label>
@@ -154,9 +154,12 @@ export default function SearchPage() {
         },
       })
       setSearchInfo(result)
-                    toast.push(`${result.resultsCount} prospect(s) trouvé(s) · ${result.creditsSpent} crédit(s) utilisé(s) · ajoutés à Mes prospects`, 'success')
+      toast.push(`${result.resultsCount} prospect(s) trouvé(s) · ${result.creditsSpent} crédit(s) utilisé(s) · ajoutés à Mes prospects`, 'success')
       await refresh()
-      await loadResults(result.searchId, { page: 1, filters: blankFilters })
+      // Keep the chosen advanced filters on the results table.
+      const applied = { ...blankFilters, ...advanced }
+      setFilters(applied)
+      await loadResults(result.searchId, { page: 1, filters: applied })
     } catch (err) {
       if (err.code === 'plan_required') setBlocked({ feature: err.code, message: err.message })
       else if (err.code === 'no_credits') setBlocked({ feature: 'credits', message: err.message })
@@ -460,24 +463,28 @@ export default function SearchPage() {
                 <FilterSelect
                   label="Site web"
                   value={advanced.hasWebsite}
+                  disabled={advancedLocked}
                   onChange={(v) => setAdvanced({ ...advanced, hasWebsite: v })}
                   options={[{ value: 'any', label: 'Indifférent' }, { value: 'yes', label: 'A un site web' }, { value: 'no', label: 'Sans site web' }]}
                 />
                 <FilterSelect
                   label="Téléphone"
                   value={advanced.hasPhone}
+                  disabled={advancedLocked}
                   onChange={(v) => setAdvanced({ ...advanced, hasPhone: v })}
                   options={[{ value: 'any', label: 'Indifférent' }, { value: 'yes', label: 'A un téléphone public' }, { value: 'no', label: 'Sans téléphone' }]}
                 />
                 <FilterSelect
                   label="Email"
                   value={advanced.hasEmail}
+                  disabled={advancedLocked}
                   onChange={(v) => setAdvanced({ ...advanced, hasEmail: v })}
                   options={[{ value: 'any', label: 'Indifférent' }, { value: 'yes', label: 'A un email public' }, { value: 'no', label: 'Sans email' }]}
                 />
                 <FilterSelect
                   label="Qualité minimale"
                   value={String(advanced.minScore)}
+                  disabled={advancedLocked}
                   onChange={(v) => setAdvanced({ ...advanced, minScore: Number(v) })}
                   options={[0, 40, 60, 80].map((n) => ({ value: String(n), label: n ? `Score ${n}+` : 'Tous les scores' }))}
                 />
@@ -557,10 +564,24 @@ export default function SearchPage() {
               options={[{ value: 'any', label: 'Indifférent' }, { value: 'yes', label: 'A un site web' }, { value: 'no', label: 'Sans site web' }]}
             />
             <FilterSelect
+              label="Téléphone"
+              value={filters.hasPhone}
+              disabled={advancedLocked}
+              onChange={(v) => applyFilters({ hasPhone: v })}
+              options={[{ value: 'any', label: 'Indifférent' }, { value: 'yes', label: 'A un téléphone' }, { value: 'no', label: 'Sans téléphone' }]}
+            />
+            <FilterSelect
               label="Email"
               value={filters.hasEmail}
               onChange={(v) => applyFilters({ hasEmail: v })}
               options={[{ value: 'any', label: 'Indifférent' }, { value: 'yes', label: 'A un email' }, { value: 'no', label: 'Sans email' }]}
+            />
+            <FilterSelect
+              label="Qualité minimale"
+              value={String(filters.minScore || 0)}
+              disabled={advancedLocked}
+              onChange={(v) => applyFilters({ minScore: Number(v) })}
+              options={[0, 40, 60, 80].map((n) => ({ value: String(n), label: n ? `Score ${n}+` : 'Tous les scores' }))}
             />
             <label className="mini-field checkbox">
               <input
