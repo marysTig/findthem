@@ -156,7 +156,7 @@ export default function AffiliateOrdersAdmin() {
                       <strong>{o.customerName}</strong>
                       <br /><span className="small muted">{o.customerPhone}</span>
                     </td>
-                    <td className="small">{o.productName}<br /><span className="muted">{o.quantity} × {fmtDA(o.sellPrice)}</span></td>
+                    <td className="small">{o.productName}<br /><span className="muted">{o.items.length ? `${o.quantity} article(s) · panier` : `${o.quantity} × ${fmtDA(o.sellPrice)}`}</span></td>
                     <td className="num">{fmtDA(o.total)}</td>
                     <td className="num">
                       {fmtDA(o.commission)}
@@ -190,6 +190,28 @@ export default function AffiliateOrdersAdmin() {
               </div>
             </div>
 
+            {detail.order.items.length ? (
+              <section className="panel">
+                <h3>Articles du panier</h3>
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr><th>Produit</th><th className="num">Quantité</th><th className="num">Prix de vente</th><th className="num">Sous-total</th></tr>
+                    </thead>
+                    <tbody>
+                      {detail.order.items.map((it) => (
+                        <tr key={`${it.productId}-${it.sellPrice}`}>
+                          <td>{it.name}</td>
+                          <td className="num">{it.quantity}</td>
+                          <td className="num">{fmtDA(it.sellPrice)}</td>
+                          <td className="num">{fmtDA(it.sellPrice * it.quantity)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            ) : null}
             <dl className="detail-grid">
               <div><dt>Produit</dt><dd>{detail.order.productName}</dd></div>
               <div><dt>Quantité</dt><dd>{detail.order.quantity}</dd></div>

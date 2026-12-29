@@ -229,7 +229,7 @@ export default function AffiliateOrders() {
               <tbody>
                 {rows.map((o) => (
                   <tr key={o.id}>
-                    <td><strong>{o.number}</strong><br /><span className="small muted">{o.quantity} × {fmtDA(o.sellPrice)}</span></td>
+                    <td><strong>{o.number}</strong><br /><span className="small muted">{o.items.length ? `${o.quantity} article(s) · panier` : `${o.quantity} × ${fmtDA(o.sellPrice)}`}</span></td>
                     <td>{o.productName}</td>
                     <td>
                       <strong>{o.customerName}</strong>
@@ -280,6 +280,28 @@ export default function AffiliateOrders() {
                 <CommissionPill status={detail.order.commissionStatus} />
               </div>
             </div>
+            {detail.order.items.length ? (
+              <section className="panel">
+                <h3>Articles du panier</h3>
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr><th>Produit</th><th className="num">Quantité</th><th className="num">Prix de vente</th><th className="num">Sous-total</th></tr>
+                    </thead>
+                    <tbody>
+                      {detail.order.items.map((it) => (
+                        <tr key={`${it.productId}-${it.sellPrice}`}>
+                          <td>{it.name}</td>
+                          <td className="num">{it.quantity}</td>
+                          <td className="num">{fmtDA(it.sellPrice)}</td>
+                          <td className="num">{fmtDA(it.sellPrice * it.quantity)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            ) : null}
             <dl className="detail-grid">
               <div><dt>Produit</dt><dd>{detail.order.productName}</dd></div>
               <div><dt>Quantité</dt><dd>{detail.order.quantity}</dd></div>

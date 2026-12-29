@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, fmtDA, numberFmt } from '../../api.js'
+import { useCart } from '../../cart.jsx'
 import { Card, EmptyState, Icon, Pagination, Spinner, useToast } from '../../components.jsx'
 
 function ProductThumb({ product }) {
@@ -16,6 +17,7 @@ function ProductThumb({ product }) {
 
 export default function AffiliateCatalog() {
   const toast = useToast()
+  const cart = useCart()
   const [data, setData] = useState(null)
   const [categories, setCategories] = useState([])
   const [query, setQuery] = useState('')
@@ -59,9 +61,14 @@ export default function AffiliateCatalog() {
             Le prix affiché est le prix de base : aucune marge n'est ajoutée.
           </p>
         </div>
-        <Link to="/app/affiliate/orders" className="btn btn-secondary">
-          <Icon name="list" size={16} /> Mes commandes
-        </Link>
+        <div className="row gap-8 wrap">
+          <Link to="/app/affiliate/cart" className="btn btn-primary">
+            <Icon name="billing" size={16} /> Panier ({cart.count})
+          </Link>
+          <Link to="/app/affiliate/orders" className="btn btn-secondary">
+            <Icon name="list" size={16} /> Mes commandes
+          </Link>
+        </div>
       </header>
 
       <Card>
@@ -119,9 +126,21 @@ export default function AffiliateCatalog() {
                     <span className="small muted">Prix de base</span>
                     <strong>{fmtDA(p.basePrice)}</strong>
                   </div>
-                  <Link to={`/app/affiliate/p/${p.id}`} className="btn btn-primary btn-sm">
-                    Voir la fiche <Icon name="chevron" size={14} />
-                  </Link>
+                  <div className="row gap-8 wrap">
+                    <Link to={`/app/affiliate/p/${p.id}`} className="btn btn-ghost btn-sm">
+                      Voir la fiche
+                    </Link>
+                    <button
+                      className="btn btn-primary btn-sm"
+                      onClick={() => {
+                        const res = cart.add(p, 1)
+                        if (res.ok) toast.push(`${p.name} ajouté au panier`, 'success')
+                        else toast.push(res.message, 'error')
+                      }}
+                    >
+                      <Icon name="plus" size={14} /> Au panier
+                    </button>
+                  </div>
                 </div>
               </Card>
             ))}

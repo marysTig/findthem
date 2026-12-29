@@ -219,6 +219,7 @@ Aucun paiement n'est simulé : le plan change uniquement après confirmation par
 
 - Liste des produits actifs avec recherche et filtre par catégorie.
 - Fiche produit : images, description, prix de base, référence, catégorie, sous-catégorie, disponibilité.
+- Panier : ajout de plusieurs produits, quantité et prix de vente par ligne. Le panier reste sur l'appareil jusqu'à la commande.
 
 ### 8.2 Commande pour un client
 
@@ -228,6 +229,7 @@ Aucun paiement n'est simulé : le plan change uniquement après confirmation par
 - Frais de livraison payés par le client, hors commission.
 - Choix de la wilaya et de la commune ; livraison en bureau ou à domicile avec tarifs selon la wilaya.
 - Création de commande avec idempotence.
+- Commande panier : plusieurs produits dans une seule commande, une seule livraison, commission cumulée.
 
 ### 8.3 Suivi des commandes
 

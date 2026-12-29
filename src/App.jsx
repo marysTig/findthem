@@ -19,6 +19,7 @@ import ProfilePage from './pages/Profile.jsx'
 import PricingPage from './pages/Pricing.jsx'
 import AdminPage from './pages/Admin.jsx'
 import AffiliateCatalogPage from './pages/affiliate/Catalog.jsx'
+import AffiliateCartPage from './pages/affiliate/Cart.jsx'
 import AffiliateFormationPage from './pages/affiliate/Formation.jsx'
 import AffiliateProductPage from './pages/affiliate/Product.jsx'
 import AffiliateOrdersPage from './pages/affiliate/Orders.jsx'
@@ -40,6 +41,7 @@ const NAV = [
     type: 'group', icon: 'spark', label: 'Affiliate marketing', open: true,
     children: [
       { to: '/app/affiliate', label: 'Catalogue produits' },
+      { to: '/app/affiliate/cart', label: 'Panier' },
       { to: '/app/affiliate/orders', label: 'Mes commandes' },
       { to: '/app/affiliate/formation', label: 'Formation affiliate' },
     ],
@@ -466,6 +468,7 @@ export default function App() {
             <Route path="billing" element={<BillingPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route path="affiliate" element={<AffiliateCatalogPage />} />
+            <Route path="affiliate/cart" element={<AffiliateCartPage />} />
             <Route path="affiliate/formation" element={<AffiliateFormationPage />} />
             <Route path="affiliate/orders" element={<AffiliateOrdersPage />} />
             <Route path="affiliate/p/:id" element={<AffiliateProductPage />} />

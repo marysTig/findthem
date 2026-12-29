@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, fmtDA } from '../../api.js'
+import { useCart } from '../../cart.jsx'
 import { Card, CardHeader, EmptyState, Icon, Modal, Spinner, useToast } from '../../components.jsx'
 
 const emptyForm = {
@@ -18,6 +19,7 @@ const emptyForm = {
 export default function AffiliateProduct() {
   const { id } = useParams()
   const toast = useToast()
+  const cart = useCart()
 
   const [product, setProduct] = useState(null)
   const [error, setError] = useState('')
@@ -143,8 +145,21 @@ export default function AffiliateProduct() {
             {product.subcategory ? ` · ${product.subcategory}` : ''}
           </p>
         </div>
-        <div className="row gap-8">
+        <div className="row gap-8 wrap">
           <Link className="btn btn-ghost" to="/app/affiliate">Catalogue</Link>
+          <Link className="btn btn-secondary" to="/app/affiliate/cart">
+            <Icon name="billing" size={16} /> Panier ({cart.count})
+          </Link>
+          <button
+            className="btn btn-secondary"
+            onClick={() => {
+              const res = cart.add(product, 1)
+              if (res.ok) toast.push(`${product.name} ajouté au panier`, 'success')
+              else toast.push(res.message, 'error')
+            }}
+          >
+            <Icon name="plus" size={16} /> Ajouter au panier
+          </button>
           <button className="btn btn-primary" onClick={openForm}>
             <Icon name="plus" size={16} /> Commander pour un client
           </button>
@@ -191,9 +206,21 @@ export default function AffiliateProduct() {
               <Icon name="spark" size={15} />
               Commission = (prix de vente − prix de base) × quantité. La livraison est payée par le client, hors commission.
             </div>
-            <button className="btn btn-primary" onClick={openForm}>
-              <Icon name="plus" size={16} /> Commander pour un client
-            </button>
+            <div className="row gap-8 wrap">
+              <button className="btn btn-primary" onClick={openForm}>
+                <Icon name="plus" size={16} /> Commander pour un client
+              </button>
+              <button
+                className="btn btn-secondary"
+                onClick={() => {
+                  const res = cart.add(product, 1)
+                  if (res.ok) toast.push(`${product.name} ajouté au panier`, 'success')
+                  else toast.push(res.message, 'error')
+                }}
+              >
+                <Icon name="billing" size={16} /> Ajouter au panier
+              </button>
+            </div>
           </div>
         </Card>
       </div>

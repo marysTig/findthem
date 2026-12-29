@@ -862,6 +862,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     if (rest[1] === 'catalog') return affiliateCatalog(params)
     if (rest[1] === 'products' && rest[2]) return affiliateProduct(rest[2])
     if (rest[1] === 'geo') return affiliateGeo(params)
+    if (rest[1] === 'orders' && rest[2] === 'cart' && method === 'POST') return affiliateCreateCartOrder(payload)
     if (rest[1] === 'orders' && !rest[2] && method === 'POST') return affiliateCreateOrder(payload)
     if (rest[1] === 'orders' && !rest[2]) return affiliateOrders(user, params)
     if (rest[1] === 'orders' && rest[3] === 'cancel' && method === 'POST') return affiliateCancelOrder(rest[2])
@@ -1132,6 +1133,15 @@ const toOrder = (o, wilayaName, communeName) => ({
   createdAt: o.created_at,
   updatedAt: o.updated_at,
   affiliateId: o.affiliate_id,
+  items: Array.isArray(o.items)
+    ? o.items.map((i) => ({
+        productId: i.productId,
+        name: i.name,
+        quantity: Number(i.quantity || 0),
+        basePrice: Number(i.basePrice || 0),
+        sellPrice: Number(i.sellPrice || 0),
+      }))
+    : [],
 })
 
 async function affiliateCatalog(params) {
@@ -1304,6 +1314,27 @@ async function affiliateCreateOrder(payload) {
     p_product_id: Number(payload.productId),
     p_quantity: Number(payload.quantity),
     p_sell_price: payload.sellPrice === '' || payload.sellPrice == null ? null : Number(payload.sellPrice),
+    p_customer_name: str(payload.customerName, 120),
+    p_customer_phone: str(payload.customerPhone, 30),
+    p_wilaya_code: Number(payload.wilayaCode),
+    p_commune_id: payload.communeId ? Number(payload.communeId) : null,
+    p_delivery_type: str(payload.deliveryType, 10),
+    p_address: str(payload.address, 400) || null,
+    p_note: str(payload.note, 1000) || null,
+    p_idempotency: str(payload.idempotency, 60) || null,
+  })
+  if (error) throw rpcError(error)
+  return { order: data }
+}
+
+async function affiliateCreateCartOrder(payload) {
+  const items = arrayOf(payload.items).slice(0, 30).map((i) => ({
+    productId: Number(i.productId),
+    quantity: Number(i.quantity),
+    sellPrice: Number(i.sellPrice),
+  }))
+  const { data, error } = await supabase.rpc('affiliate_create_cart_order', {
+    p_items: items,
     p_customer_name: str(payload.customerName, 120),
     p_customer_phone: str(payload.customerPhone, 30),
     p_wilaya_code: Number(payload.wilayaCode),
