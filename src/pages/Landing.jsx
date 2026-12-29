@@ -19,13 +19,6 @@ const ACTIVITY = [
   { label: 'Phone accessories — Constantine', meta: '31 businesses found · Google Places', time: '2 days ago' },
 ]
 
-const STATUS_META = [
-  { key: 'new', label: 'New', tone: 'gray', value: 12 },
-  { key: 'contacted', label: 'Contacted', tone: 'blue', value: 7 },
-  { key: 'interested', label: 'Interested', tone: 'amber', value: 4 },
-  { key: 'converted', label: 'Converted', tone: 'green', value: 2 },
-]
-
 function Brand() {
   return (
     <Link to="/" className="brand">
@@ -227,21 +220,6 @@ export default function Landing() {
 
             <div className="dash-grid">
               <Card>
-                <CardHeader title="Lead pipeline" subtitle="Saved prospects by status." />
-                <div className="pipeline">
-                  {STATUS_META.map((s) => (
-                    <div key={s.key} className="pipeline-item">
-                      <span className={`pill pill-${s.tone}`}>{s.label}</span>
-                      <strong>{s.value}</strong>
-                    </div>
-                  ))}
-                </div>
-                <a href="/app/leads" className="btn btn-ghost btn-sm full" onClick={gate('/app/leads')}>
-                  Open lead management
-                </a>
-              </Card>
-
-              <Card>
                 <CardHeader title="Plan &amp; credits" subtitle="Plan, credits and renewal status." />
                 <div className="plan-summary">
                   <div className="row between">
@@ -257,34 +235,6 @@ export default function Landing() {
                 </div>
               </Card>
             </div>
-
-            <Card>
-              <CardHeader
-                title="Recent exports"
-                subtitle="Files generated from your workspace."
-                actions={
-                  <a href="/app/exports" className="btn btn-ghost btn-sm" onClick={gate('/app/exports')}>
-                    All exports
-                  </a>
-                }
-              />
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
-                    <tr><th>File</th><th>Scope</th><th>Format</th><th className="num">Leads</th><th>When</th></tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td><strong>pharmacies-alger.csv</strong></td>
-                      <td className="muted">Saved leads</td>
-                      <td><span className="pill pill-gray">CSV</span></td>
-                      <td className="num">24</td>
-                      <td className="muted">2 days ago</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </Card>
           </div>
         </main>
       </div>
