@@ -387,6 +387,34 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* ─── recherche en cours : logo qui charge ───────────────────────────────── */
+.search-loading {
+  position: fixed; inset: 0; z-index: 95;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 8, 10, 0.78); backdrop-filter: blur(4px);
+  animation: fade 0.15s ease;
+}
+.search-loading-card {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 30px 38px; border-radius: 18px; text-align: center;
+  background: var(--card); border: 1px solid var(--border-strong);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8);
+}
+.search-loading-logo { position: relative; width: 92px; height: 92px; display: grid; place-items: center; }
+.search-loading-logo::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  border: 3px solid rgba(255, 92, 22, 0.2); border-top-color: #ff5c16;
+  animation: spin 0.9s linear infinite;
+}
+.search-loading-logo img {
+  width: 66px; height: 66px; border-radius: 16px; object-fit: cover; display: block;
+  box-shadow: 0 10px 26px -10px rgba(255, 92, 22, 0.7);
+  animation: search-pulse 1.2s ease-in-out infinite;
+}
+@keyframes search-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+.search-loading-card strong { font-size: 15px; }
+.search-loading-card p { max-width: 300px; }
+
 /* ─── toast ──────────────────────────────────────────────────────────────── */
 .toasts { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 90; }
 .toast {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import logo from '../logo.png'
 import { api, downloadExport, fmtDate, numberFmt } from '../api.js'
 import { useAuth } from '../auth.js'
 import { ALL_CATEGORIES_TERM, CATEGORY_GROUPS, categoryLabel } from '../../shared/categories.js'
@@ -270,6 +271,17 @@ export default function SearchPage() {
 
   return (
     <div className="page stack gap-20">
+      {running ? (
+        <div className="search-loading" role="status" aria-live="polite">
+          <div className="search-loading-card">
+            <span className="search-loading-logo">
+              <img src={logo} alt="AGENT FOX" />
+            </span>
+            <strong>Recherche en cours…</strong>
+            <p className="small muted">Nous interrogeons Google Maps pour trouver les entreprises. Cela peut prendre quelques secondes.</p>
+          </div>
+        </div>
+      ) : null}
       <header className="page-head">
         <div>
           <span className="eyebrow">Découverte</span>
