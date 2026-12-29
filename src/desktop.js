@@ -70,7 +70,7 @@ export function formatUpdateDate(date) {
   if (!date) return ''
   const parsed = new Date(`${date}T00:00:00`)
   if (Number.isNaN(parsed.getTime())) return ''
-  return parsed.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  return parsed.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export function onUpdateProgress(callback) {

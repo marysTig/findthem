@@ -24,7 +24,7 @@ async function accessToken() {
     const refreshed = await supabase.auth.refreshSession()
     token = refreshed.data?.session?.access_token || ''
   }
-  if (!token) throw new Error('Please sign in again to pay.')
+  if (!token) throw new Error('Reconnectez-vous pour payer.')
   return token
 }
 
@@ -35,7 +35,7 @@ async function postJson(path, body) {
     body: JSON.stringify(body),
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || data.message || 'The payment request failed. Try again.')
+  if (!res.ok) throw new Error(data.error || data.message || 'La demande de paiement a échoué. Réessayez.')
   return data
 }
 
@@ -43,7 +43,7 @@ async function postJson(path, body) {
 export async function startSlickPayCheckout({ planId }) {
   const token = await accessToken()
   const data = await postJson('/api/slickpay/checkout', { plan: planId, accessToken: token })
-  if (!data?.url) throw new Error('The payment page could not be opened. Try again.')
+  if (!data?.url) throw new Error('La page de paiement n’a pas pu s’ouvrir. Réessayez.')
   window.location.href = data.url
 }
 

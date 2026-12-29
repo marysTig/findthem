@@ -25,23 +25,23 @@ export default function AuthShell({ title, subtitle, children, footer }) {
       <aside className="auth-aside">
         <Link to="/" className="brand light">
           <span className="brand-mark"><img src={logo} alt="AGENT FOX" /></span>
-          <span className="brand-text"><strong>AGENT FOX</strong><small>Find smarter. Grow faster.</small></span>
+          <span className="brand-text"><strong>AGENT FOX</strong><small>Cherchez mieux. Vendez plus vite.</small></span>
         </Link>
         <div className="auth-pitch">
-          <h1>Find your next customers in every city on earth.</h1>
+          <h1>Trouvez vos prochains clients dans chaque ville du monde.</h1>
           <p>
-            Search compliant business data by country, region and category, qualify every lead with a transparent
-            score, and export the ones that matter.
+            Recherchez des données d'entreprises par pays, région et catégorie, qualifiez chaque prospect avec un score
+            transparent, et exportez ceux qui comptent.
           </p>
           <ul className="auth-points">
-            <li><Icon name="check" size={16} /> Live business data only, no invented records</li>
-            <li><Icon name="check" size={16} /> Quality scores built only on verifiable facts</li>
-            <li><Icon name="check" size={16} /> CRM-style lists, notes and statuses</li>
-            <li><Icon name="check" size={16} /> CSV and Excel exports</li>
+            <li><Icon name="check" size={16} /> Données d'entreprises réelles uniquement, aucune fiche inventée</li>
+            <li><Icon name="check" size={16} /> Des scores de qualité fondés seulement sur des faits vérifiables</li>
+            <li><Icon name="check" size={16} /> Listes, notes et statuts façon CRM</li>
+            <li><Icon name="check" size={16} /> Exports CSV et Excel</li>
           </ul>
         </div>
         <p className="auth-legal small">
-          Every record keeps its verification status. No record is invented.
+          Chaque fiche garde son statut de vérification. Aucune fiche n'est inventée.
         </p>
       </aside>
 
@@ -54,9 +54,9 @@ export default function AuthShell({ title, subtitle, children, footer }) {
           {children}
           {footer ? <div className="auth-foot">{footer}</div> : null}
           <p className="small muted auth-download">
-            Prefer the desktop app?{' '}
+            Vous préférez l'application de bureau ?{' '}
             <a href={installer} download>
-              Download for Windows
+              Télécharger pour Windows
             </a>
           </p>
         </div>

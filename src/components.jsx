@@ -108,7 +108,7 @@ export function CardHeader({ title, subtitle, actions }) {
   )
 }
 
-export function Spinner({ label = 'Loading…' }) {
+export function Spinner({ label = 'Chargement…' }) {
   return (
     <div className="spinner-wrap">
       <span className="spinner" aria-hidden="true" />
@@ -129,10 +129,10 @@ export function EmptyState({ icon = 'search', title, body, action }) {
 }
 
 const VERIFICATION = {
-  source_verified: { label: 'Verified at source', tone: 'green' },
-  website_reachable: { label: 'Website reachable', tone: 'green' },
-  website_unreachable: { label: 'Website unreachable', tone: 'red' },
-  unverified: { label: 'Unverified', tone: 'gray' },
+  source_verified: { label: 'Vérifié à la source', tone: 'green' },
+  website_reachable: { label: 'Site accessible', tone: 'green' },
+  website_unreachable: { label: 'Site inaccessible', tone: 'red' },
+  unverified: { label: 'Non vérifié', tone: 'gray' },
 }
 
 export function VerificationPill({ status }) {
@@ -143,7 +143,7 @@ export function VerificationPill({ status }) {
 export function ScorePill({ score = 0, showBand = true }) {
   const tone = score >= 80 ? 'green' : score >= 60 ? 'blue' : score >= 40 ? 'amber' : 'red'
   return (
-    <span className={`score score-${tone}`} title="Lead quality score (0–100)">
+    <span className={`score score-${tone}`} title="Score de qualité du prospect (0–100)">
       {score}
       {showBand ? <span className="score-max">/100</span> : null}
     </span>
@@ -152,10 +152,10 @@ export function ScorePill({ score = 0, showBand = true }) {
 
 export function StatusPill({ status }) {
   const map = {
-    new: { label: 'New', tone: 'gray' },
-    contacted: { label: 'Contacted', tone: 'blue' },
-    interested: { label: 'Interested', tone: 'amber' },
-    converted: { label: 'Converted', tone: 'green' },
+    new: { label: 'Nouveau', tone: 'gray' },
+    contacted: { label: 'Contacté', tone: 'blue' },
+    interested: { label: 'Intéressé', tone: 'amber' },
+    converted: { label: 'Converti', tone: 'green' },
   }
   const v = map[status] || map.new
   return <span className={`pill pill-${v.tone}`}>{v.label}</span>
@@ -174,7 +174,7 @@ export function Modal({ open, onClose, title, children, footer, wide = false }) 
       <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
+          <button className="icon-btn" onClick={onClose} aria-label="Fermer"><Icon name="close" /></button>
         </div>
         <div className="modal-body">{children}</div>
         {footer ? <div className="modal-foot">{footer}</div> : null}
@@ -189,13 +189,13 @@ export function Pagination({ page, pages, total, onChange }) {
   for (let p = Math.max(1, page - 2); p <= Math.min(pages, page + 2); p++) windowed.push(p)
   return (
     <div className="pagination">
-      <span className="small muted">{total.toLocaleString()} result(s)</span>
+      <span className="small muted">{total.toLocaleString()} résultat(s)</span>
       <div className="row gap-4">
-        <button className="btn btn-ghost btn-sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>Previous</button>
+        <button className="btn btn-ghost btn-sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>Précédent</button>
         {windowed.map((p) => (
           <button key={p} className={`btn btn-sm ${p === page ? 'btn-primary' : 'btn-ghost'}`} onClick={() => onChange(p)}>{p}</button>
         ))}
-        <button className="btn btn-ghost btn-sm" disabled={page >= pages} onClick={() => onChange(page + 1)}>Next</button>
+        <button className="btn btn-ghost btn-sm" disabled={page >= pages} onClick={() => onChange(page + 1)}>Suivant</button>
       </div>
     </div>
   )
@@ -243,7 +243,7 @@ export function LeadDrawer({ leadId, onClose, onChanged }) {
     setBusy('verify')
     try {
       const res = await api(`/api/businesses/${leadId}/verify`, { method: 'POST', body: {} })
-      toast.push(res.message || 'Verification finished', res.status === 'website_reachable' ? 'success' : 'info')
+      toast.push(res.message || 'Vérification terminée', res.status === 'website_reachable' ? 'success' : 'info')
       await load()
       onChanged?.()
     } catch (err) {
@@ -259,8 +259,8 @@ export function LeadDrawer({ leadId, onClose, onChanged }) {
       const res = await api(`/api/businesses/${leadId}/refresh-source`, { method: 'POST', body: {} })
       toast.push(
         res.found?.length
-          ? `Contact details refreshed: ${res.found.join(', ')}`
-          : 'Refreshed — the source entry publishes no contact details',
+          ? `Coordonnées actualisées : ${res.found.join(', ')}`
+          : 'Actualisé — la fiche source ne publie aucune coordonnée',
         res.found?.length ? 'success' : 'info',
       )
       await load()
@@ -276,7 +276,7 @@ export function LeadDrawer({ leadId, onClose, onChanged }) {
     setBusy('save')
     try {
       await api('/api/saved', { method: 'POST', body: { businessIds: [leadId] } })
-      toast.push('Lead saved to your workspace', 'success')
+      toast.push('Prospect enregistré dans votre espace de travail', 'success')
       await load()
       onChanged?.()
     } catch (err) {
@@ -291,7 +291,7 @@ export function LeadDrawer({ leadId, onClose, onChanged }) {
     setBusy('status')
     try {
       await api(`/api/saved/${data.saved.savedId}`, { method: 'PATCH', body: { status } })
-      toast.push('Status updated', 'success')
+      toast.push('Statut mis à jour', 'success')
       await load()
       onChanged?.()
     } catch (err) {
@@ -308,7 +308,7 @@ export function LeadDrawer({ leadId, onClose, onChanged }) {
       await api(`/api/saved/${data.saved.savedId}/notes`, { method: 'POST', body: { body: note } })
       setNote('')
       await load()
-      toast.push('Note added', 'success')
+      toast.push('Note ajoutée', 'success')
     } catch (err) {
       toast.push(err.message, 'error')
     } finally {
@@ -321,17 +321,17 @@ export function LeadDrawer({ leadId, onClose, onChanged }) {
 
   return (
     <div className="drawer-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label="Lead details">
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label="Détails du prospect">
         <header className="drawer-head">
           <div>
-            <span className="eyebrow">Business profile</span>
-            <h2>{lead?.name || (loading ? 'Loading…' : 'Not available')}</h2>
+            <span className="eyebrow">Fiche entreprise</span>
+            <h2>{lead?.name || (loading ? 'Chargement…' : 'Indisponible')}</h2>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
+          <button className="icon-btn" onClick={onClose} aria-label="Fermer"><Icon name="close" /></button>
         </header>
 
         {error ? <div className="alert alert-error">{error}</div> : null}
-        {loading ? <Spinner label="Loading lead…" /> : lead ? (
+        {loading ? <Spinner label="Chargement du prospect…" /> : lead ? (
           <div className="drawer-body">
             <div className="row gap-8 wrap">
               <ScorePill score={lead.qualityScore} />
@@ -340,31 +340,31 @@ export function LeadDrawer({ leadId, onClose, onChanged }) {
             </div>
 
             <dl className="detail-grid">
-              <div><dt>Country</dt><dd>{lead.country || '—'}</dd></div>
-              <div><dt>Region</dt><dd>{lead.region || '—'}</dd></div>
-              <div><dt>City</dt><dd>{lead.city || '—'}</dd></div>
-              <div><dt>Address</dt><dd>{lead.address || 'Not published'}</dd></div>
+              <div><dt>Pays</dt><dd>{lead.country || '—'}</dd></div>
+              <div><dt>Région</dt><dd>{lead.region || '—'}</dd></div>
+              <div><dt>Ville</dt><dd>{lead.city || '—'}</dd></div>
+              <div><dt>Adresse</dt><dd>{lead.address || 'Non publiée'}</dd></div>
               <div>
-                <dt>Phone</dt>
-                <dd>{lead.phone ? <a href={`tel:${lead.phone}`}>{lead.phone}</a> : <span className="muted">Not published</span>}</dd>
+                <dt>Téléphone</dt>
+                <dd>{lead.phone ? <a href={`tel:${lead.phone}`}>{lead.phone}</a> : <span className="muted">Non publié</span>}</dd>
               </div>
               <div>
                 <dt>Email</dt>
-                <dd>{lead.email ? <a href={`mailto:${lead.email}`}>{lead.email}</a> : <span className="muted">Not published</span>}</dd>
+                <dd>{lead.email ? <a href={`mailto:${lead.email}`}>{lead.email}</a> : <span className="muted">Non publié</span>}</dd>
               </div>
               <div>
-                <dt>Website</dt>
+                <dt>Site web</dt>
                 <dd>
                   {lead.website ? (
                     <a href={lead.website} target="_blank" rel="noreferrer noopener">{safeHost(lead.website)}</a>
-                  ) : <span className="muted">Not published</span>}
+                  ) : <span className="muted">Non publié</span>}
                 </dd>
               </div>
-              <div><dt>Last verified</dt><dd>{lead.lastVerifiedAt ? fmtDate(lead.lastVerifiedAt) : 'Not verified'}</dd></div>
+              <div><dt>Dernière vérification</dt><dd>{lead.lastVerifiedAt ? fmtDate(lead.lastVerifiedAt) : 'Non vérifié'}</dd></div>
             </dl>
 
             <section className="panel">
-              <h3>Quality score explained</h3>
+              <h3>Score de qualité expliqué</h3>
               <ul className="score-list">
                 {(lead.scoreBreakdown || []).map((item) => (
                   <li key={item.label}>
@@ -377,40 +377,40 @@ export function LeadDrawer({ leadId, onClose, onChanged }) {
                 ))}
               </ul>
               <p className="small muted">
-                Only information present at the source is scored. Missing data is never guessed.
+                Seules les informations présentes à la source sont notées. Les données manquantes ne sont jamais devinées.
               </p>
             </section>
 
             <section className="panel">
-              <h3>Source &amp; verification</h3>
+              <h3>Source et vérification</h3>
               <p className="small">
                 <strong>{lead.sourceLabel}</strong>
-                {lead.sourceUrl ? <> · <a href={lead.sourceUrl} target="_blank" rel="noreferrer noopener">open source record</a></> : null}
+                {lead.sourceUrl ? <> · <a href={lead.sourceUrl} target="_blank" rel="noreferrer noopener">ouvrir la fiche source</a></> : null}
               </p>
-              <p className="small muted">{lead.verificationNote || 'No verification note recorded.'}</p>
+              <p className="small muted">{lead.verificationNote || 'Aucune note de vérification enregistrée.'}</p>
               <div className="row gap-8 wrap">
                 <button className="btn btn-secondary btn-sm" onClick={verify} disabled={!lead.website || busy === 'verify'}>
                   <Icon name="shield" size={15} />
-                  {busy === 'verify' ? 'Checking…' : lead.website ? 'Check website availability' : 'No website to check'}
+                  {busy === 'verify' ? 'Vérification…' : lead.website ? 'Vérifier le site web' : 'Aucun site à vérifier'}
                 </button>
                 <button
                   className="btn btn-ghost btn-sm"
                   onClick={refreshSource}
                   disabled={busy === 'refresh'}
-                  title="Re-read this business from its source"
+                  title="Relire cette entreprise depuis sa source"
                 >
                   <Icon name="refresh" size={15} />
-                  {busy === 'refresh' ? 'Refreshing…' : 'Refresh from source'}
+                  {busy === 'refresh' ? 'Actualisation…' : 'Actualiser depuis la source'}
                 </button>
               </div>
             </section>
 
             <section className="panel">
-              <h3>Workspace</h3>
+              <h3>Espace de travail</h3>
               {data?.saved ? (
                 <>
                   <div className="row between wrap gap-8">
-                    <span className="small muted">Status</span>
+                    <span className="small muted">Statut</span>
                     <div className="segmented">
                       {['new', 'contacted', 'interested', 'converted'].map((s) => (
                         <button
@@ -428,12 +428,12 @@ export function LeadDrawer({ leadId, onClose, onChanged }) {
                     <textarea
                       className="input"
                       rows={3}
-                      placeholder="Private note about this lead…"
+                      placeholder="Note privée sur ce prospect…"
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                     />
                     <button className="btn btn-primary btn-sm" onClick={addNote} disabled={!note.trim() || busy === 'note'}>
-                      Add note
+                      Ajouter une note
                     </button>
                   </div>
                   <ul className="notes">
@@ -443,17 +443,17 @@ export function LeadDrawer({ leadId, onClose, onChanged }) {
                         <span className="small muted">{fmtDateTime(n.createdAt)}</span>
                       </li>
                     ))}
-                    {!data.notes?.length ? <li className="small muted">No notes yet.</li> : null}
+                    {!data.notes?.length ? <li className="small muted">Aucune note.</li> : null}
                   </ul>
                   {data.lists?.length ? (
-                    <p className="small muted">In lists: {data.lists.map((l) => l.name).join(', ')}</p>
+                    <p className="small muted">Dans les listes : {data.lists.map((l) => l.name).join(', ')}</p>
                   ) : null}
                 </>
               ) : (
                 <div className="stack gap-8">
-                  <p className="small muted">Save this lead to track status, add private notes and build lists.</p>
+                  <p className="small muted">Enregistrez ce prospect pour suivre son statut, ajouter des notes privées et créer des listes.</p>
                   <button className="btn btn-primary" onClick={save} disabled={busy === 'save'}>
-                    <Icon name="plus" size={16} /> {busy === 'save' ? 'Saving…' : 'Save lead'}
+                    <Icon name="plus" size={16} /> {busy === 'save' ? 'Enregistrement…' : 'Enregistrer le prospect'}
                   </button>
                 </div>
               )}

@@ -18,8 +18,8 @@ export const PLAN_LIST = [
     price: 0,
     credits: 10,
     leads: 2,
-    tagline: 'Free base plan for new accounts',
-    features: ['10 credits on signup (2 live leads)', 'Basic filters', 'CSV export', 'Private searches & saved leads'],
+    tagline: 'Plan de base gratuit pour les nouveaux comptes',
+    features: ['10 crédits à l’inscription (2 prospects)', 'Filtres de base', 'Export CSV', 'Recherches privées et prospects enregistrés'],
     limits: { advancedFilters: false, xlsx: false, lists: false, crm: false, maxResults: 100 },
   },
   {
@@ -28,8 +28,8 @@ export const PLAN_LIST = [
     price: 5000,
     credits: 100,
     leads: 20,
-    tagline: 'For testing a market',
-    features: ['20 leads / month (100 credits)', 'Basic filters', 'CSV export', 'Private searches & saved leads'],
+    tagline: 'Pour tester un marché',
+    features: ['20 prospects / mois (100 crédits)', 'Filtres de base', 'Export CSV', 'Recherches privées et prospects enregistrés'],
     limits: { advancedFilters: false, xlsx: false, lists: false, crm: false, maxResults: 100 },
   },
   {
@@ -38,8 +38,8 @@ export const PLAN_LIST = [
     price: 10000,
     credits: 300,
     leads: 60,
-    tagline: 'For active outbound teams',
-    features: ['60 leads / month (300 credits)', 'Advanced filters', 'CSV + Excel (XLSX) exports', 'Saved lead lists', 'Search history'],
+    tagline: 'Pour les équipes de prospection actives',
+    features: ['60 prospects / mois (300 crédits)', 'Filtres avancés', 'Exports CSV + Excel (XLSX)', 'Listes de prospects enregistrées', 'Historique des recherches'],
     limits: { advancedFilters: true, xlsx: true, lists: true, crm: false, maxResults: 300 },
   },
   {
@@ -48,8 +48,8 @@ export const PLAN_LIST = [
     price: 20000,
     credits: 1000,
     leads: 200,
-    tagline: 'Full prospecting workspace',
-    features: ['200 leads / month (1,000 credits)', 'All filters', 'Lead management (statuses & notes)', 'Advanced exports', 'Priority support'],
+    tagline: 'Espace de prospection complet',
+    features: ['200 prospects / mois (1 000 crédits)', 'Tous les filtres', 'Gestion des prospects (statuts et notes)', 'Exports avancés', 'Support prioritaire'],
     limits: { advancedFilters: true, xlsx: true, lists: true, crm: true, maxResults: 500 },
   },
 ]
@@ -74,7 +74,7 @@ export const can = (planId, feature) => {
 export const PAYMENT_STATUS = {
   configured: true,
   providers: ['slickpay'],
-  methods: [{ id: 'slickpay', label: 'Card (CIB / Edahabia)', countries: 'Algeria' }],
+  methods: [{ id: 'slickpay', label: 'Carte (CIB / Edahabia)', countries: 'Algérie' }],
   missing: [],
-  note: 'Payments are handled by SlickPay (CIB / Edahabia cards) in Algerian dinars (DZD).',
+  note: 'Les paiements sont traités par SlickPay (cartes CIB / Edahabia) en dinars algériens (DA).',
 }

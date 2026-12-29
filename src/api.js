@@ -24,8 +24,8 @@ export class ApiError extends Error {
 }
 
 const SOURCE_LABELS = {
-  google_places: 'Live data',
-  google_maps: 'Live data',
+  google_places: 'Données réelles',
+  google_maps: 'Données réelles',
 }
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -38,7 +38,7 @@ async function currentUser() {
     const refreshed = await supabase.auth.refreshSession()
     if (refreshed.data?.session?.user) data = refreshed.data
   }
-  if (!data?.session?.user) throw new ApiError('Authentication required', 401)
+  if (!data?.session?.user) throw new ApiError('Connexion requise', 401)
   return data.session.user
 }
 
@@ -72,7 +72,7 @@ async function profile(user) {
   if (error) throw new ApiError(error.message, 500)
   if (data) {
     if (data.plan_status === 'suspended') {
-      throw new ApiError('This account is suspended. Contact support.', 403, 'account_suspended')
+      throw new ApiError('Ce compte est suspendu. Contactez le support.', 403, 'account_suspended')
     }
     // The API can keep an old schema in cache and omit the role column right
     // after it is added. Ask the database directly so an admin still gets in.
@@ -137,11 +137,11 @@ function leadFrom(b, score) {
 
 function searchLabel(ctx) {
   const place = [ctx.cities?.[0], ctx.region, ctx.country].filter(Boolean)
-  const where = place.length ? place.join(', ') : 'Worldwide'
+  const where = place.length ? place.join(', ') : 'Monde entier'
   const what =
     ctx.customCategory ||
     (ctx.categories || []).map((c) => categoryLabel(c)).join(', ') ||
-    (ctx.keyword ? `“${ctx.keyword}”` : 'All categories')
+    (ctx.keyword ? `“${ctx.keyword}”` : 'Toutes catégories')
   return `${what} — ${where}`
 }
 
@@ -164,12 +164,12 @@ async function serverPost(path, payload) {
     const refreshed = await supabase.auth.refreshSession()
     accessToken = refreshed.data?.session?.access_token || ''
   }
-  if (!accessToken) throw new ApiError('Authentication required', 401)
+  if (!accessToken) throw new ApiError('Connexion requise', 401)
 
   if (desktopBridge?.serverPost) {
     const proxied = await desktopBridge.serverPost({ path, body: payload || {}, accessToken })
     if (proxied?.error && !proxied?.status) {
-      throw new ApiError(`The server could not be reached (${proxied.error})`, 502)
+      throw new ApiError(`Le serveur n’a pas pu être joint (${proxied.error})`, 502)
     }
     let parsed = null
     try { parsed = JSON.parse(proxied?.text || '{}') } catch { parsed = null }
@@ -185,7 +185,7 @@ async function serverPost(path, payload) {
       signal: AbortSignal.timeout(120000),
     })
   } catch (err) {
-    throw new ApiError(`The server could not be reached (${err.message})`, 502)
+    throw new ApiError(`Le serveur n’a pas pu être joint (${err.message})`, 502)
   }
   let parsed = null
   try { parsed = await res.json() } catch { parsed = null }
@@ -204,9 +204,9 @@ function serverError(res, fallback) {
   if (code === 'plan_limit') {
     return new ApiError(message || 'Cette recherche dépasse la limite de votre plan.', 403, 'plan_limit')
   }
-  if (code === 'not_configured') return new ApiError(message || 'Live search is not configured', 503, 'not_configured')
-  if (code === 'rate_limit') return new ApiError(message || 'Too many requests. Wait a minute, then try again.', 429, 'rate_limit')
-  if (code === 'account_suspended') return new ApiError(message || 'This account is suspended. Contact support.', 403, 'account_suspended')
+  if (code === 'not_configured') return new ApiError(message || 'La recherche en direct n’est pas configurée', 503, 'not_configured')
+  if (code === 'rate_limit') return new ApiError(message || 'Trop de requêtes. Patientez une minute, puis réessayez.', 429, 'rate_limit')
+  if (code === 'account_suspended') return new ApiError(message || 'Ce compte est suspendu. Contactez le support.', 403, 'account_suspended')
   return new ApiError(message || code || fallback, res?.status || 500, code || undefined)
 }
 
@@ -225,15 +225,15 @@ async function createSearch(user, body) {
   const filters = body.filters && typeof body.filters === 'object' ? body.filters : {}
 
   if (!ctx.country && !ctx.region && ctx.cities.length === 0 && !ctx.keyword) {
-    throw new ApiError('Choose a location (country, region or city) or add a keyword before searching.')
+    throw new ApiError('Choisissez un lieu (pays, région ou ville) ou ajoutez un mot-clé avant de rechercher.')
   }
   if (!ctx.categories.length && !ctx.customCategory && !ctx.keyword) {
-    throw new ApiError('Select at least one business category.')
+    throw new ApiError('Choisissez au moins une catégorie d’entreprise.')
   }
 
   const advancedUsed = ['hasWebsite', 'hasPhone', 'hasEmail'].some((k) => filters[k] && filters[k] !== 'any') || Number(filters.minScore) > 0
   if (advancedUsed && !can(user.plan, 'advancedFilters')) {
-    throw new ApiError(`Your ${toPlan(user).name} plan does not include advanced filters. Upgrade to Growth to unlock them.`, 403, 'plan_required')
+    throw new ApiError(`Votre plan ${toPlan(user).name} n’inclut pas les filtres avancés. Passez au plan Growth pour les débloquer.`, 403, 'plan_required')
   }
 
   if (Number(user.credits_remaining ?? 0) < CREDITS_PER_LEAD) {
@@ -264,7 +264,7 @@ async function createSearch(user, body) {
     filters,
     terms,
   })
-  if (!res.ok) throw serverError(res, 'The search failed. Try again.')
+  if (!res.ok) throw serverError(res, 'La recherche a échoué. Réessayez.')
   const data = res.data || {}
 
   const fresh = await profile(user)
@@ -289,7 +289,7 @@ async function createSearch(user, body) {
 async function searchResults(user, searchId, params) {
   const { data: search, error } = await supabase.from('searches').select('*').eq('id', searchId).eq('user_id', user.id).maybeSingle()
   if (error) throw new ApiError(error.message, 500)
-  if (!search) throw new ApiError('Search not found', 404)
+  if (!search) throw new ApiError('Recherche introuvable', 404)
 
   const { data: links, error: linkError } = await supabase
     .from('search_businesses')
@@ -479,15 +479,15 @@ async function savedLeads(user, params) {
 
 async function saveLeads(user, businessIds) {
   const ids = arrayOf(businessIds).map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 500)
-  if (!ids.length) throw new ApiError('Select at least one lead to save')
+  if (!ids.length) throw new ApiError('Choisissez au moins un prospect à enregistrer')
 
   // The RPC only accepts businesses that belong to the user's own searches
   // (or that are already saved). Direct INSERT on saved_leads is revoked.
   const { data, error } = await supabase.rpc('save_leads', { p_business_ids: ids })
   if (error) {
     const msg = String(error.message || '')
-    if (msg.includes('NOT_AUTHENTICATED')) throw new ApiError('Authentication required', 401)
-    if (msg.includes('TOO_MANY')) throw new ApiError('Select at most 500 leads at a time')
+    if (msg.includes('NOT_AUTHENTICATED')) throw new ApiError('Connexion requise', 401)
+    if (msg.includes('TOO_MANY')) throw new ApiError('Choisissez au maximum 500 prospects à la fois')
     throw new ApiError(msg, 500)
   }
   const result = Array.isArray(data) ? data[0] : data
@@ -510,25 +510,25 @@ async function lists(user) {
 // ─── exports ────────────────────────────────────────────────────────────────
 
 const COLUMNS = [
-  ['name', 'Business name'],
-  ['category', 'Category'],
-  ['country', 'Country'],
-  ['region', 'Region / state'],
-  ['city', 'City'],
-  ['address', 'Address'],
-  ['phone', 'Public business phone'],
-  ['email', 'Public business email'],
-  ['website', 'Website'],
-  ['rating', 'Rating (Google)'],
-  ['reviewCount', 'Review count'],
-  ['businessStatus', 'Business status'],
+  ['name', 'Nom de l’entreprise'],
+  ['category', 'Catégorie'],
+  ['country', 'Pays'],
+  ['region', 'Région / wilaya'],
+  ['city', 'Ville'],
+  ['address', 'Adresse'],
+  ['phone', 'Téléphone public de l’entreprise'],
+  ['email', 'Email public de l’entreprise'],
+  ['website', 'Site web'],
+  ['rating', 'Note (Google)'],
+  ['reviewCount', 'Nombre d’avis'],
+  ['businessStatus', 'Statut de l’entreprise'],
   ['latitude', 'Latitude'],
   ['longitude', 'Longitude'],
-  ['verification', 'Verification status'],
-  ['score', 'Lead quality score'],
-  ['verified', 'Date last verified'],
+  ['verification', 'Statut de vérification'],
+  ['score', 'Score de qualité du prospect'],
+  ['verified', 'Date de dernière vérification'],
   ['source', 'Source'],
-  ['sourceUrl', 'Source URL'],
+  ['sourceUrl', 'URL de la source'],
 ]
 
 const toExportRows = (leads) =>
@@ -577,7 +577,7 @@ async function collectLeads(user, payload) {
   if (scope === 'search') {
     const searchId = Number(payload.searchId)
     const { data: search } = await supabase.from('searches').select('id, label').eq('id', searchId).eq('user_id', user.id).maybeSingle()
-    if (!search) throw new ApiError('Search not found', 404)
+    if (!search) throw new ApiError('Recherche introuvable', 404)
     const { data: links } = await supabase.from('search_businesses').select('score, businesses!inner(*)').eq('search_id', searchId)
     let leads = (links || []).filter((l) => l.businesses).map((l) => leadFrom(l.businesses, l.score))
     const selected = arrayOf(payload.businessIds).map(Number)
@@ -588,7 +588,7 @@ async function collectLeads(user, payload) {
   if (scope === 'list') {
     const listId = Number(payload.listId)
     const { data: list } = await supabase.from('lead_lists').select('id, name').eq('id', listId).eq('user_id', user.id).maybeSingle()
-    if (!list) throw new ApiError('List not found', 404)
+    if (!list) throw new ApiError('Liste introuvable', 404)
     const { data: items } = await supabase.from('lead_list_items').select('saved_lead_id').eq('list_id', listId)
     const ids = (items || []).map((i) => i.saved_lead_id)
     if (!ids.length) return { scope, label: list.name, leads: [] }
@@ -600,7 +600,7 @@ async function collectLeads(user, payload) {
   let rows = (data || []).filter((r) => r.businesses)
   const selected = arrayOf(payload.savedIds).map(Number)
   if (selected.length) rows = rows.filter((r) => selected.includes(r.id))
-  return { scope, label: 'Saved leads', leads: rows.map((r) => leadFrom(r.businesses)) }
+  return { scope, label: 'Prospects enregistrés', leads: rows.map((r) => leadFrom(r.businesses)) }
 }
 
 function triggerDownload(blob, filename) {
@@ -636,7 +636,7 @@ export async function api(path, { method = 'GET', body } = {}) {
       providers: [
         {
           id: 'google_places',
-          label: 'Live data',
+          label: 'Données réelles',
           license: '',
           allowsCommercialExport: true,
           enabled: true,
@@ -645,7 +645,7 @@ export async function api(path, { method = 'GET', body } = {}) {
         },
         {
           id: 'google_maps',
-          label: 'Live data',
+          label: 'Données réelles',
           license: '',
           allowsCommercialExport: false,
           enabled: true,
@@ -680,23 +680,23 @@ export async function api(path, { method = 'GET', body } = {}) {
         // a real delivery problem: rate limit, SMTP failure or blocked domain.
         const message = String(error.message || '')
         if (/rate limit|too many/i.test(message)) {
-          throw new ApiError('Too many reset emails. Wait one hour, then try again.', 429)
+          throw new ApiError('Trop d’emails de réinitialisation. Patientez une heure, puis réessayez.', 429)
         }
-        throw new ApiError(`The reset email could not be sent: ${message}`, 400)
+        throw new ApiError(`L’email de réinitialisation n’a pas pu être envoyé : ${message}`, 400)
       }
     }
     return {
       ok: true,
-      message: 'If this email has an account, a password reset link has been sent.',
+      message: 'Si un compte existe avec cet email, un lien de réinitialisation a été envoyé.',
       delivery: 'email',
-      deliveryNote: 'Supabase sends the reset email when SMTP is configured in your project.',
+      deliveryNote: 'Supabase envoie l’email de réinitialisation quand SMTP est configuré dans votre projet.',
       resetUrl: null,
     }
   }
 
   if (rest[0] === 'auth' && rest[1] === 'reset' && method === 'POST') {
     const password = String(payload.password || '')
-    if (password.length < 8) throw new ApiError('Password must be at least 8 characters long')
+    if (password.length < 8) throw new ApiError('Le mot de passe doit contenir au moins 8 caractères')
     const { error } = await supabase.auth.updateUser({ password })
     if (error) throw new ApiError(error.message)
     return { ok: true }
@@ -720,7 +720,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   if (rest[0] === 'businesses' && !rest[2]) {
     const leadId = Number(rest[1])
     const { data: business } = await supabase.from('businesses').select('*').eq('id', leadId).maybeSingle()
-    if (!business) throw new ApiError('Lead not found', 404)
+    if (!business) throw new ApiError('Prospect introuvable', 404)
     const { data: saved } = await supabase.from('saved_leads').select('*').eq('user_id', user.id).eq('business_id', leadId).maybeSingle()
     const notes = saved
       ? (await supabase.from('lead_notes').select('*').eq('user_id', user.id).eq('saved_lead_id', saved.id).order('id', { ascending: false })).data
@@ -743,7 +743,7 @@ export async function api(path, { method = 'GET', body } = {}) {
 
   if (rest[0] === 'saved' && rest[1] === 'bulk-delete' && method === 'POST') {
     const ids = arrayOf(payload.ids).map(Number).filter(Number.isFinite)
-    if (!ids.length) throw new ApiError('Select at least one lead')
+    if (!ids.length) throw new ApiError('Choisissez au moins un prospect')
     await supabase.from('saved_leads').delete().eq('user_id', user.id).in('id', ids)
     return { removed: ids.length }
   }
@@ -751,16 +751,16 @@ export async function api(path, { method = 'GET', body } = {}) {
   if (rest[0] === 'saved' && !rest[1]) return savedLeads(user, params)
   if (rest[0] === 'saved' && rest[2] === 'notes' && method === 'POST') {
     const text = str(payload.body, 2000)
-    if (!text) throw new ApiError('Note is required')
-    if (!can(user.plan, 'crm')) throw new ApiError('Your plan does not include private notes. Upgrade to Pro.', 403, 'plan_required')
+    if (!text) throw new ApiError('La note est obligatoire')
+    if (!can(user.plan, 'crm')) throw new ApiError('Votre plan n’inclut pas les notes privées. Passez au plan Pro.', 403, 'plan_required')
     const { data } = await supabase.from('lead_notes').insert({ user_id: user.id, saved_lead_id: Number(rest[1]), body: text }).select('*')
     await supabase.from('saved_leads').update({ updated_at: new Date().toISOString() }).eq('id', Number(rest[1])).eq('user_id', user.id)
     return { ok: true, notes: data || [] }
   }
   if (rest[0] === 'saved' && method === 'PATCH') {
     const status = str(payload.status, 20)
-    if (!['new', 'contacted', 'interested', 'converted'].includes(status)) throw new ApiError('Unknown lead status')
-    if (!can(user.plan, 'crm')) throw new ApiError('Updating statuses is part of Pro. Upgrade to unlock it.', 403, 'plan_required')
+    if (!['new', 'contacted', 'interested', 'converted'].includes(status)) throw new ApiError('Statut de prospect inconnu')
+    if (!can(user.plan, 'crm')) throw new ApiError('La mise à jour des statuts fait partie du plan Pro. Passez au plan Pro pour la débloquer.', 403, 'plan_required')
     await supabase.from('saved_leads').update({ status, updated_at: new Date().toISOString() }).eq('id', Number(rest[1])).eq('user_id', user.id)
     return { ok: true, status }
   }
@@ -775,9 +775,9 @@ export async function api(path, { method = 'GET', body } = {}) {
 
   if (rest[0] === 'lists' && !rest[1] && method === 'GET') return lists(user)
   if (rest[0] === 'lists' && !rest[1] && method === 'POST') {
-    if (!can(user.plan, 'lists')) throw new ApiError('Saved lists are part of Growth. Upgrade to unlock them.', 403, 'plan_required')
+    if (!can(user.plan, 'lists')) throw new ApiError('Les listes enregistrées font partie du plan Growth. Passez au plan Growth pour les débloquer.', 403, 'plan_required')
     const name = str(payload.name, 60)
-    if (!name) throw new ApiError('List name is required')
+    if (!name) throw new ApiError('Le nom de la liste est obligatoire')
     const { data, error } = await supabase.from('lead_lists').insert({ user_id: user.id, name }).select('*').single()
     if (error) throw new ApiError(error.message, 500)
     return { id: data.id, name: data.name, itemCount: 0 }
@@ -787,7 +787,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     return { ok: true }
   }
   if (rest[0] === 'lists' && rest[2] === 'items' && method === 'POST') {
-    if (!can(user.plan, 'lists')) throw new ApiError('Saved lists are part of Growth.', 403, 'plan_required')
+    if (!can(user.plan, 'lists')) throw new ApiError('Les listes enregistrées font partie du plan Growth.', 403, 'plan_required')
     const savedIds = arrayOf(payload.savedIds).map(Number).filter(Number.isFinite)
     const rows = savedIds.map((id) => ({ list_id: Number(rest[1]), saved_lead_id: id }))
     if (rows.length) await supabase.from('lead_list_items').upsert(rows, { onConflict: 'list_id,saved_lead_id', ignoreDuplicates: true })
@@ -820,7 +820,7 @@ export async function api(path, { method = 'GET', body } = {}) {
 
   if (rest[0] === 'billing' && rest[1] === 'checkout' && method === 'POST') {
     const planId = str(payload.plan, 20)
-    if (!PLANS[planId] || planId === SIGNUP_PLAN) throw new ApiError('Unknown plan')
+    if (!PLANS[planId] || planId === SIGNUP_PLAN) throw new ApiError('Plan inconnu')
     const { data: authData } = await supabase.auth.getSession()
     const token = authData?.session?.access_token || ''
     const res = await fetch('/api/slickpay/checkout', {
@@ -829,7 +829,7 @@ export async function api(path, { method = 'GET', body } = {}) {
       body: JSON.stringify({ plan: planId, accessToken: token }),
     })
     const result = await res.json().catch(() => ({}))
-    if (!res.ok) throw new ApiError(result.error || 'The payment request failed. Try again.', res.status)
+    if (!res.ok) throw new ApiError(result.error || 'La demande de paiement a échoué. Réessayez.', res.status)
     return result
   }
 
@@ -848,9 +848,9 @@ export async function api(path, { method = 'GET', body } = {}) {
   if (rest[0] === 'profile' && rest[1] === 'password' && method === 'POST') {
     const current = String(payload.currentPassword || '')
     const next = String(payload.newPassword || '')
-    if (next.length < 8) throw new ApiError('New password must be at least 8 characters long')
+    if (next.length < 8) throw new ApiError('Le nouveau mot de passe doit contenir au moins 8 caractères')
     const { error: signInError } = await supabase.auth.signInWithPassword({ email: user.email, password: current })
-    if (signInError) throw new ApiError('Current password is incorrect')
+    if (signInError) throw new ApiError('Le mot de passe actuel est incorrect')
     const { error } = await supabase.auth.updateUser({ password: next })
     if (error) throw new ApiError(error.message)
     return { ok: true }
@@ -867,7 +867,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     if (rest[1] === 'orders' && !rest[2]) return affiliateOrders(user, params)
     if (rest[1] === 'orders' && rest[3] === 'cancel' && method === 'POST') return affiliateCancelOrder(rest[2])
     if (rest[1] === 'orders' && rest[2] && method === 'GET') return affiliateOrderDetail(rest[2])
-    throw new ApiError(`Unknown affiliate endpoint: ${method} ${pathname}`, 404)
+    throw new ApiError(`Point de terminaison d’affiliation inconnu : ${method} ${pathname}`, 404)
   }
 
   if (rest[0] === 'admin') {
@@ -900,7 +900,7 @@ export async function api(path, { method = 'GET', body } = {}) {
 
     if (rest[1] === 'users' && rest[3] === 'role' && method === 'PATCH') {
       const role = str(payload.role, 20)
-      if (!['admin', 'user'].includes(role)) throw new ApiError('Unknown role')
+      if (!['admin', 'user'].includes(role)) throw new ApiError('Rôle inconnu')
       const { error } = await supabase.rpc('admin_set_role', { target_user: rest[2], p_role: role })
       if (error) throw new ApiError(error.message, 400)
       return { ok: true, role }
@@ -910,7 +910,7 @@ export async function api(path, { method = 'GET', body } = {}) {
       const rawCredits = payload.credits
       const credits = rawCredits === '' || rawCredits == null ? null : Number(rawCredits)
       if (credits != null && (!Number.isFinite(credits) || credits < 0)) {
-        throw new ApiError('Credits must be a positive number')
+        throw new ApiError('Les crédits doivent être un nombre positif')
       }
       const { error } = await supabase.rpc('admin_set_user', {
         target_user: rest[2],
@@ -930,12 +930,12 @@ export async function api(path, { method = 'GET', body } = {}) {
     if (rest[1] === 'exports' && !rest[2]) return adminExports()
     if (rest[1] === 'exports' && method === 'DELETE') return adminDelete('exports', rest[2])
 
-    throw new ApiError(`Unknown admin endpoint: ${method} ${pathname}`, 404)
+    throw new ApiError(`Point de terminaison admin inconnu : ${method} ${pathname}`, 404)
   }
 
   if (rest[0] === 'profile' && method === 'PATCH') {
     const fullName = str(payload.fullName, 80)
-    if (!fullName) throw new ApiError('Full name is required')
+    if (!fullName) throw new ApiError('Le nom complet est obligatoire')
     const { data, error } = await supabase
       .from('profiles')
       .update({ full_name: fullName, company: str(payload.company, 100) || null, country: str(payload.country, 100) || null })
@@ -946,7 +946,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     return { user: toUser(data) }
   }
 
-  throw new ApiError(`Unknown endpoint: ${method} ${pathname}`, 404)
+  throw new ApiError(`Point de terminaison inconnu : ${method} ${pathname}`, 404)
 }
 
 // ─── exports with a real file download ──────────────────────────────────────
@@ -955,16 +955,16 @@ export async function downloadExport(payload) {
   const user = await profile(await currentUser())
   const format = payload.format === 'xlsx' ? 'xlsx' : 'csv'
   if (format === 'xlsx' && !can(user.plan, 'xlsx')) {
-    throw new ApiError('Excel export is part of Growth. Upgrade to unlock it.', 403, 'plan_required')
+    throw new ApiError('L’export Excel fait partie du plan Growth. Passez au plan Growth pour le débloquer.', 403, 'plan_required')
   }
 
   const { scope, label, leads } = await collectLeads(user, payload)
-  if (!leads.length) throw new ApiError('There is nothing to export for this selection.', 409)
+  if (!leads.length) throw new ApiError('Il n’y a rien à exporter pour cette sélection.', 409)
 
   const exportable = leads.filter((l) => l.source !== 'demo')
   const skipped = leads.length - exportable.length
   if (!exportable.length) {
-    throw new ApiError('The selected records are demo samples, which cannot be exported as business data. Run a live search first.', 409, 'export_not_permitted')
+    throw new ApiError('Les fiches sélectionnées sont des exemples de démonstration et ne peuvent pas être exportées comme données d’entreprises. Lancez d’abord une recherche réelle.', 409, 'export_not_permitted')
   }
 
   const rows = toExportRows(exportable)
@@ -1027,11 +1027,11 @@ export async function downloadExport(payload) {
 
 async function refreshSource(user, businessId) {
   const id = Number(businessId)
-  if (!Number.isInteger(id) || id <= 0) throw new ApiError('Lead not found', 404)
+  if (!Number.isInteger(id) || id <= 0) throw new ApiError('Prospect introuvable', 404)
   // The worker re-reads the source and writes businesses with service_role;
   // the app has no write access to the shared catalogue.
   const res = await serverPost('/api/leads/refresh', { businessId: id })
-  if (!res.ok) throw serverError(res, 'The record could not be refreshed')
+  if (!res.ok) throw serverError(res, 'La fiche n’a pas pu être actualisée')
   const data = res.data || {}
   return {
     updated: data.updated || {},
@@ -1045,9 +1045,9 @@ async function refreshSource(user, businessId) {
 
 async function verifyWebsite(user, businessId) {
   const id = Number(businessId)
-  if (!Number.isInteger(id) || id <= 0) throw new ApiError('Lead not found', 404)
+  if (!Number.isInteger(id) || id <= 0) throw new ApiError('Prospect introuvable', 404)
   const res = await serverPost('/api/leads/verify', { businessId: id })
-  if (!res.ok) throw serverError(res, 'The website check failed')
+  if (!res.ok) throw serverError(res, 'La vérification du site web a échoué')
   const data = res.data || {}
   return {
     checked: Boolean(data.checked),
@@ -1623,7 +1623,7 @@ async function adminMarcheDelete(id) {
 // ─── admin ──────────────────────────────────────────────────────────────────
 
 function adminOnly(user) {
-  if (user?.role !== 'admin') throw new ApiError('Administrator access required', 403, 'not_admin')
+  if (user?.role !== 'admin') throw new ApiError('Accès administrateur requis', 403, 'not_admin')
 }
 
 // PostgREST filter syntax uses commas and parentheses, so strip them from the
@@ -1748,14 +1748,14 @@ export const fmtDate = (iso) => {
   if (!iso) return '—'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })
+  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 export const fmtDateTime = (iso) => {
   if (!iso) return '—'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
 export const numberFmt = (n) => Number(n || 0).toLocaleString()
@@ -1776,4 +1776,4 @@ export function downloadCsv(filename, headers, rows) {
   triggerDownload(blob, filename)
 }
 
-export const providerLabel = (id) => (id ? 'Live data' : '—')
+export const providerLabel = (id) => (id ? 'Données réelles' : '—')

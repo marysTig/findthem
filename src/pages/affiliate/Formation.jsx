@@ -4,110 +4,110 @@ import { Card, CardHeader, Icon } from '../../components.jsx'
 
 const SECTIONS = [
   {
-    title: 'مقدمة',
+    title: 'Introduction',
     body: [
-      'التسويق بالعمولة يعني بيع المنتجات للعملاء وتحصيل عمولة عن كل عملية بيع.',
-      'السعر الأساسي ثابت. يمكنك اختيار سعر البيع، ويجب أن يكون مساوياً أو أعلى من السعر الأساسي.',
-      'العمولة = (سعر البيع − السعر الأساسي) × الكمية.',
-      'التوصيل يدفعه العميل، ولا يدخل في العمولة.',
+      'L’affiliation consiste à vendre des produits à des clients et à toucher une commission sur chaque vente.',
+      'Le prix de base est fixe. Vous choisissez le prix de vente : il doit être égal ou supérieur au prix de base.',
+      'Commission = (prix de vente − prix de base) × quantité.',
+      'La livraison est payée par le client. Elle n’entre pas dans la commission.',
     ],
   },
   {
-    title: 'كيف تبدأ',
+    title: 'Comment commencer',
     body: [
-      '1. سجل دخولك إلى حسابك.',
-      '2. افتح قائمة المنتجات.',
-      '3. اختر منتجاً مناسباً لعميلك.',
-      '4. حدد سعر البيع (يجب أن يكون مساوياً أو أعلى من السعر الأساسي).',
-      '5. أدخل بيانات العميل (الاسم، رقم الهاتف).',
-      '6. اختر الولاية والبلدية.',
-      '7. اختر نوع التوصيل (مكتب أو منزل).',
-      '8. أنشئ الطلب.',
-      '9. تابع الطلب والعمولة.',
+      '1. Connectez-vous à votre compte.',
+      '2. Ouvrez la page Catalogue produits.',
+      '3. Choisissez un produit adapté à votre client.',
+      '4. Fixez le prix de vente (égal ou supérieur au prix de base).',
+      '5. Saisissez les informations du client (nom, téléphone).',
+      '6. Choisissez la wilaya et la commune.',
+      '7. Choisissez le type de livraison (bureau ou domicile).',
+      '8. Créez la commande.',
+      '9. Suivez la commande et la commission.',
     ],
   },
   {
-    title: 'خطوات البيع',
+    title: 'Étapes de la vente',
     body: [
-      '• ابحث عن منتج.',
-      '• اعرض تفاصيل المنتج.',
-      '• انقر على "طلب لعميل".',
-      '• أدخل الكمية وسعر البيع.',
-      '• أدخل اسم العميل ورقم الهاتف.',
-      '• اختر الولاية والبلدية.',
-      '• اختر التوصيل (مكتب أو منزل).',
-      '• أدخل العنوان إذا لزم.',
-      '• تحقق من المجموع والعمولة.',
-      '• أنشئ الطلب.',
+      '• Recherchez un produit.',
+      '• Consultez la fiche du produit.',
+      '• Cliquez sur « Commander pour un client » ou ajoutez-le au panier.',
+      '• Saisissez la quantité et le prix de vente.',
+      '• Saisissez le nom et le téléphone du client.',
+      '• Choisissez la wilaya et la commune.',
+      '• Choisissez la livraison (bureau ou domicile).',
+      '• Saisissez l’adresse si besoin.',
+      '• Vérifiez le total et la commission.',
+      '• Créez la commande.',
     ],
   },
   {
-    title: 'تحديد السعر والعمولة',
+    title: 'Fixer le prix et la commission',
     body: [
-      '• سعر البيع يجب أن يكون مساوياً أو أعلى من السعر الأساسي.',
-      '• عمولتك = (سعر البيع − السعر الأساسي) × الكمية.',
-      '• كلما زاد سعر البيع زادت العمولة، لكن حافظ على سعر منافس.',
-      '• التوصيل يدفعه العميل، ولا يدخل في العمولة.',
+      '• Le prix de vente doit être égal ou supérieur au prix de base.',
+      '• Votre commission = (prix de vente − prix de base) × quantité.',
+      '• Plus le prix de vente est élevé, plus la commission est élevée, mais gardez un prix compétitif.',
+      '• La livraison est payée par le client. Elle n’entre pas dans la commission.',
     ],
   },
   {
-    title: 'النشر والتسويق',
+    title: 'Publier et vendre',
     body: [
-      '• انشر منتجاتك في الجزائر.',
-      '• استخدم Facebook Marketplace و Ouedkniss.',
-      '• انشر عدة منتجات لزيادة فرص البيع.',
-      '• كرر النشر بانتظام.',
-      '• أجب على الرسائل والتعليقات بسرعة.',
+      '• Publiez vos produits en Algérie.',
+      '• Utilisez Facebook Marketplace et Ouedkniss.',
+      '• Publiez plusieurs produits pour augmenter vos chances de vente.',
+      '• Republiez régulièrement.',
+      '• Répondez vite aux messages et aux commentaires.',
     ],
   },
   {
-    title: 'إيجاد العملاء',
+    title: 'Trouver des clients',
     body: [
-      '• استخدم المنصة للعثور على العملاء.',
-      '• تواصل مع العملاء.',
-      '• اعرض المنتج.',
-      '• أجب على أسئلة.',
-      '• بناء الثقة يزيد المبيعات.',
+      '• Utilisez la plateforme pour trouver des clients.',
+      '• Contactez les clients.',
+      '• Présentez le produit.',
+      '• Répondez aux questions.',
+      '• La confiance augmente les ventes.',
     ],
   },
   {
-    title: 'التوصيل',
+    title: 'Livraison',
     body: [
-      '• اختر نوع التوصيل: مكتب أو منزل.',
-      '• رسوم التوصيل تختلف حسب الولاية.',
-      '• تحقق من توفر التوصيل في الولاية.',
-      '• أدخل العنوان بدقة.',
-      '• تأكد من رقم هاتف العميل.',
+      '• Choisissez le type de livraison : bureau ou domicile.',
+      '• Les frais de livraison changent selon la wilaya.',
+      '• Vérifiez que la livraison est disponible dans la wilaya.',
+      '• Saisissez l’adresse avec précision.',
+      '• Vérifiez le numéro de téléphone du client.',
     ],
   },
   {
-    title: 'تتبع الطلبات والعمولات',
+    title: 'Suivre les commandes et les commissions',
     body: [
-      '• افتح "طلباتي".',
-      '• حالات الطلب: جديدة، مؤكدة، مشحونة، مسلمة، ملغاة، مرتجعة.',
-      '• حالات العمولة: قيد الانتظار، مُعتمدة، ملغاة.',
-      '• يمكن إلغاء الطلب فقط إذا كانت حالته "جديدة".',
-      '• صدّر السجلات للمتابعة.',
+      '• Ouvrez « Mes commandes ».',
+      '• Statuts de commande : nouvelle, confirmée, expédiée, livrée, annulée, retournée.',
+      '• Statuts de commission : en attente, validée, annulée.',
+      '• Une commande peut être annulée seulement si son statut est « nouvelle ».',
+      '• Exportez les enregistrements pour le suivi.',
     ],
   },
   {
-    title: 'نصائح',
+    title: 'Conseils',
     body: [
-      '• لا تبالغ في السعر.',
-      '• تحقق من توفر التوصيل.',
-      '• تواصل مع العميل لتأكيد الطلب.',
-      '• احتفظ بسجل للعمولات.',
-      '• كن شفافاً مع العميل بخصوص السعر والتوصيل.',
+      '• Ne fixez pas un prix trop élevé.',
+      '• Vérifiez que la livraison est disponible.',
+      '• Contactez le client pour confirmer la commande.',
+      '• Gardez un suivi de vos commissions.',
+      '• Soyez transparent avec le client sur le prix et la livraison.',
     ],
   },
   {
-    title: 'أسئلة شائعة',
+    title: 'Questions fréquentes',
     body: [
-      'س: هل يمكنني البيع بالسعر الأساسي؟ ج: نعم، العمولة = صفر.',
-      'س: من يدفع التوصيل؟ ج: العميل.',
-      'س: متى أحصل على العمولة؟ ج: عند التسليم.',
-      'س: ماذا إذا تم الإلغاء أو الإرجاع؟ ج: العمولة ملغاة.',
-      'س: هل يمكنني تغيير حالة الطلب؟ ج: الإدارة فقط.',
+      'Q : Puis-je vendre au prix de base ? R : Oui, la commission est alors zéro.',
+      'Q : Qui paie la livraison ? R : Le client.',
+      'Q : Quand est-ce que je touche la commission ? R : À la livraison.',
+      'Q : Que se passe-t-il en cas d’annulation ou de retour ? R : La commission est annulée.',
+      'Q : Puis-je changer le statut de la commande ? R : Seul l’admin peut le faire.',
     ],
   },
 ]
@@ -115,44 +115,45 @@ const SECTIONS = [
 export default function AffiliateFormation() {
   const [opened, setOpened] = useState({})
   return (
-    <div className="page stack gap-20" dir="rtl" style={{ textAlign: 'right' }}>
+    <div className="page stack gap-20">
       <header className="page-head">
         <div>
-          <span className="eyebrow">التسويق بالعمولة</span>
-          <h1>تدريب التسويق بالعمولة</h1>
+          <span className="eyebrow">Marketing d’affiliation</span>
+          <h1>Formation à l’affiliation</h1>
           <p className="muted">
-            تدريب عام للمستخدمين: كيف تبيع المنتجات وتحصل على عمولة. لا يحتوي على مهام الإدارة.
+            Formation générale pour les utilisateurs : comment vendre des produits et toucher une commission. Elle ne contient pas les tâches d’administration.
           </p>
         </div>
         <div className="row gap-8">
           <Link to="/app/affiliate" className="btn btn-secondary">
-            <Icon name="globe" size={16} /> قائمة المنتجات
+            <Icon name="globe" size={16} /> Catalogue produits
           </Link>
           <Link to="/app/affiliate/orders" className="btn btn-primary">
-            <Icon name="list" size={16} /> طلباتي
+            <Icon name="list" size={16} /> Mes commandes
           </Link>
         </div>
       </header>
 
       <Card>
-        <CardHeader title="مخطط العملية" subtitle="مخطط العملية" />
+        <CardHeader title="Schéma du processus" subtitle="Les étapes de la vente, de haut en bas." />
         <div
           className="stack gap-8"
           style={{
             alignItems: 'center',
             padding: '8px 0',
+            textAlign: 'center',
           }}
         >
           {[
-            'اختيار منتج (أو عدة)',
-            'تحديد سعر البيع',
-            'نشر المنتج',
-            'نشر على Facebook Marketplace و Ouedkniss',
-            'نشر عدة منتجات',
-            'إيجاد عميل',
-            'إنشاء طلب',
-            'التوصيل',
-            'تحصيل عمولة',
+            'Choisir un produit (ou plusieurs)',
+            'Fixer le prix de vente',
+            'Publier le produit',
+            'Publier sur Facebook Marketplace et Ouedkniss',
+            'Publier plusieurs produits',
+            'Trouver un client',
+            'Créer une commande',
+            'Livraison',
+            'Toucher la commission',
           ].map((label, index, arr) => (
             <div key={label} style={{ textAlign: 'center' }}>
               <div
@@ -177,13 +178,13 @@ export default function AffiliateFormation() {
           ))}
         </div>
         <p className="small muted" style={{ margin: '8px 0 0', textAlign: 'center', lineHeight: 1.8 }}>
-          عمولتك = (سعر البيع − السعر الأساسي) × الكمية. التوصيل يدفعه العميل.
+          Votre commission = (prix de vente − prix de base) × quantité. La livraison est payée par le client.
         </p>
       </Card>
 
       <Card>
-        <CardHeader title="محتويات التدريب" subtitle="محتويات التدريب" />
-        <ul className="stack gap-8" style={{ margin: 0, paddingRight: 18, lineHeight: 1.9 }}>
+        <CardHeader title="Contenu de la formation" subtitle="Cliquez sur une section pour voir son contenu." />
+        <ul className="stack gap-8" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.9 }}>
           {SECTIONS.map((s) => (
             <li key={s.title}>
               <strong>{s.title}</strong>
@@ -201,7 +202,7 @@ export default function AffiliateFormation() {
               className="btn btn-secondary"
               onClick={() => setOpened((prev) => ({ ...prev, [s.title]: !prev[s.title] }))}
             >
-              {opened[s.title] ? 'إخفاء' : 'اضغط للعرض'}
+              {opened[s.title] ? 'Masquer' : 'Cliquer pour voir'}
             </button>
           </div>
           {opened[s.title] ? (
@@ -217,9 +218,9 @@ export default function AffiliateFormation() {
       ))}
 
       <Card>
-        <CardHeader title="ملاحظة" subtitle="ملاحظة" />
+        <CardHeader title="Remarque" />
         <p className="small muted" style={{ margin: 0, lineHeight: 1.9 }}>
-          هذا التدريب عام للمستخدمين. للأسئلة، تواصل مع الإدارة.
+          Cette formation est destinée aux utilisateurs. Pour toute question, contactez l’administration.
         </p>
       </Card>
     </div>

@@ -345,47 +345,47 @@ function scoreLead(record, ctx = {}) {
     wantedCats.includes(record.category_key) ||
     (ctx.keyword && String(record.name || '').toLowerCase().includes(String(ctx.keyword).toLowerCase()))
   add(
-    'Business matches the selected category',
+    'L’entreprise correspond à la catégorie choisie',
     catMatch ? 25 : 0,
     25,
     catMatch
-      ? `Listed as “${record.category_label || record.category_key}” in the selected category set.`
-      : 'Category of the record does not match the requested categories.',
+      ? `Classée « ${record.category_label || record.category_key} » dans la catégorie sélectionnée.`
+      : 'La catégorie de la fiche ne correspond pas aux catégories demandées.',
   )
   const cityOk = !ctx.city || normalizeScore(record.city) === normalizeScore(ctx.city)
   const regionOk = !ctx.region || !record.region || normalizeScore(record.region) === normalizeScore(ctx.region)
   const countryOk = !ctx.country || normalizeScore(record.country) === normalizeScore(ctx.country)
   const locMatch = cityOk && regionOk && countryOk
   add(
-    'Business matches the selected location',
+    'L’entreprise correspond au lieu choisi',
     locMatch ? 25 : 0,
     25,
     locMatch
-      ? `Address resolves to ${[record.city, record.region, record.country].filter(Boolean).join(', ')}.`
-      : 'Location does not fully match the requested city / region / country.',
+      ? `L’adresse correspond à ${[record.city, record.region, record.country].filter(Boolean).join(', ')}.`
+      : 'Le lieu ne correspond pas complètement à la ville / région / pays demandé.',
   )
   const hasWebsite = !!record.website
-  add('Website available', hasWebsite ? 10 : 0, 10, hasWebsite ? `Website on file: ${record.website}` : 'No website published for this business.')
+  add('Site web disponible', hasWebsite ? 10 : 0, 10, hasWebsite ? `Site web enregistré : ${record.website}` : 'Aucun site web publié pour cette entreprise.')
   const reachable = record.verification_status === 'website_reachable'
   add(
-    'Website accessible (checked)',
+    'Site web accessible (vérifié)',
     reachable ? 10 : 0,
     10,
     reachable
-      ? 'Website responded successfully on the last verification check.'
-      : 'Website accessibility has not been confirmed by a check.',
+      ? 'Le site web a répondu correctement au dernier contrôle.'
+      : 'L’accessibilité du site n’a pas été confirmée par un contrôle.',
   )
-  add('Public business phone', record.phone ? 10 : 0, 10, record.phone ? 'Phone number published at the source.' : 'No phone published at the source.')
-  add('Public business email', record.email ? 10 : 0, 10, record.email ? 'Email published at the source.' : 'No email published at the source.')
+  add('Téléphone public de l’entreprise', record.phone ? 10 : 0, 10, record.phone ? 'Numéro de téléphone publié à la source.' : 'Aucun téléphone publié à la source.')
+  add('Email public de l’entreprise', record.email ? 10 : 0, 10, record.email ? 'Email publié à la source.' : 'Aucun email publié à la source.')
   const days = record.last_verified_at ? daysSince(record.last_verified_at) : null
   const fresh = days !== null && days <= FRESH_DAYS
   add(
-    'Information recently verified',
+    'Informations vérifiées récemment',
     fresh ? 10 : 0,
     10,
     fresh
-      ? `Last verified ${days} day(s) ago (threshold ${FRESH_DAYS} days).`
-      : 'No verification in the last 180 days.',
+      ? `Dernière vérification il y a ${days} jour(s) (seuil ${FRESH_DAYS} jours).`
+      : 'Aucune vérification dans les 180 derniers jours.',
   )
   return { score: Math.max(0, Math.min(100, score)), breakdown }
 }
@@ -484,8 +484,8 @@ async function searchGooglePlaces(env, { country, region, city, categories, term
 async function handleSearch(request, env, url) {
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405)
   const user = await requireUser(request, env)
-  if (!user) return json({ error: 'Authentication required' }, 401)
-  if (!env.GOOGLE_PLACES_API_KEY) return json({ error: 'not_configured', message: 'Live search is not configured' }, 503)
+  if (!user) return json({ error: 'Authentication required', message: 'Connexion requise' }, 401)
+  if (!env.GOOGLE_PLACES_API_KEY) return json({ error: 'not_configured', message: 'La recherche en direct n’est pas configurée' }, 503)
   if (!rateLimit('search:' + user.id, 20, 60000)) {
     return json({ error: 'rate_limit', message: 'Trop de recherches. Patientez une minute.' }, 429)
   }
@@ -504,14 +504,14 @@ async function handleSearch(request, env, url) {
   }
   const profile = profileRes.data[0]
   if (profile.plan_status === 'suspended') {
-    return json({ error: 'account_suspended', message: 'This account is suspended. Contact support.' }, 403)
+    return json({ error: 'account_suspended', message: 'Ce compte est suspendu. Contactez le support.' }, 403)
   }
   if (profile.trial_ends_at && new Date(profile.trial_ends_at).getTime() < Date.now()) {
     return json({ error: 'plan_expired', message: 'Votre abonnement a expiré. Renouvelez votre plan pour continuer.' }, 402)
   }
   const credits = Number(profile.credits_remaining || 0)
   if (credits < 5) {
-    return json({ error: 'no_credits', message: 'Veuillez charger des crédits pour continuer. Chaque lead coûte 5 crédits.' }, 402)
+    return json({ error: 'no_credits', message: 'Veuillez charger des crédits pour continuer. Chaque prospect coûte 5 crédits.' }, 402)
   }
 
   const asString = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
@@ -522,10 +522,10 @@ async function handleSearch(request, env, url) {
   const cities = (Array.isArray(input.cities) ? input.cities : []).slice(0, 10).map((v) => asString(v, 100)).filter(Boolean)
   const categories = (Array.isArray(input.categories) ? input.categories : []).slice(0, 30).map((v) => asString(v, 120)).filter(Boolean)
   if (!country && !region && !cities.length && !keyword) {
-    return json({ error: 'location_required', message: 'Choose a location (country, region or city) before searching.' }, 400)
+    return json({ error: 'location_required', message: 'Choisissez un lieu (pays, région ou ville) avant de rechercher.' }, 400)
   }
   if (!categories.length && !customCategory && !keyword) {
-    return json({ error: 'category_required', message: 'Select at least one business category.' }, 400)
+    return json({ error: 'category_required', message: 'Choisissez au moins une catégorie d’entreprise.' }, 400)
   }
 
   let terms = (Array.isArray(input.terms) ? input.terms : [])
@@ -577,12 +577,12 @@ async function handleSearch(request, env, url) {
     await Promise.all(workers)
   }
 
-  const placeLabel = [cities[0], region, country].filter(Boolean).join(', ') || 'Worldwide'
-  const what = customCategory || terms.map((t) => t.term).join(', ') || (keyword ? `“${keyword}”` : 'All categories')
+  const placeLabel = [cities[0], region, country].filter(Boolean).join(', ') || 'Monde entier'
+  const what = customCategory || terms.map((t) => t.term).join(', ') || (keyword ? `“${keyword}”` : 'Toutes catégories')
   const label = `${what} — ${placeLabel}`.slice(0, 200)
   const note = records.length
-    ? `Live data. ${records.length} business record(s) found for “${placeLabel}”.`
-    : `No business found for “${placeLabel}”. Try another category, a larger city or a keyword.`
+    ? `Données réelles. ${records.length} fiche(s) d’entreprise trouvée(s) pour « ${placeLabel} ».`
+    : `Aucune entreprise trouvée pour « ${placeLabel} ». Essayez une autre catégorie, une ville plus grande ou un mot-clé.`
 
   const scoringCtx = { categories, keyword, country, region, city: cities[0] || '' }
   const rows = records.map((record) => {
@@ -633,7 +633,7 @@ async function handleSearch(request, env, url) {
   if (!finalized.ok) {
     const msg = String(finalized.data?.message || finalized.data?.error || '')
     if (msg.includes('NO_CREDITS')) {
-      return json({ error: 'no_credits', message: 'Veuillez charger des crédits pour continuer. Chaque lead coûte 5 crédits.' }, 402)
+      return json({ error: 'no_credits', message: 'Veuillez charger des crédits pour continuer. Chaque prospect coûte 5 crédits.' }, 402)
     }
     if (msg.includes('PLAN_EXPIRED')) {
       return json({ error: 'plan_expired', message: 'Votre abonnement a expiré. Renouvelez votre plan pour continuer.' }, 402)
@@ -641,7 +641,7 @@ async function handleSearch(request, env, url) {
     if (msg.includes('PLAN_LIMIT')) {
       return json({ error: 'plan_limit', message: 'Cette recherche dépasse la limite de votre plan.' }, 403)
     }
-    return json({ error: 'finalize_failed', message: msg.slice(0, 200) || 'The search could not be saved.' }, 500)
+    return json({ error: 'finalize_failed', message: msg.slice(0, 200) || 'La recherche n’a pas pu être enregistrée.' }, 500)
   }
 
   const result = Array.isArray(finalized.data) ? finalized.data[0] : (finalized.data || {})
@@ -652,7 +652,7 @@ async function handleSearch(request, env, url) {
     provider: 'google_places',
     mode: 'live',
     note,
-    attribution: 'Business data from Google Maps Platform (Google Places API).',
+    attribution: 'Données d’entreprises de Google Maps Platform (Google Places API).',
     creditsSpent: Number(result.credits_spent ?? 0),
     resultsCount: Number(result.results_count ?? rows.length),
     creditsRemaining: Number(result.credits_remaining ?? 0),
@@ -663,16 +663,16 @@ async function handleSearch(request, env, url) {
 // ─── lead actions (refresh from source, verify website) ─────────────────────
 async function loadOwnedBusiness(env, userId, rawId) {
   const id = Number(rawId)
-  if (!Number.isInteger(id) || id <= 0) return { error: 'Lead not found', status: 404 }
+  if (!Number.isInteger(id) || id <= 0) return { error: 'Prospect introuvable', status: 404 }
   const owned = await supabaseRest(
     env,
     `/saved_leads?select=id&user_id=eq.${encodeURIComponent(userId)}&business_id=eq.${id}&limit=1`,
   )
-  if (!owned.ok) return { error: 'Database error', status: 500 }
-  if (!Array.isArray(owned.data) || owned.data.length === 0) return { error: 'Lead not found', status: 404 }
+  if (!owned.ok) return { error: 'Erreur de base de données', status: 500 }
+  if (!Array.isArray(owned.data) || owned.data.length === 0) return { error: 'Prospect introuvable', status: 404 }
   const found = await supabaseRest(env, `/businesses?id=eq.${id}&select=*&limit=1`)
-  if (!found.ok) return { error: 'Database error', status: 500 }
-  if (!Array.isArray(found.data) || found.data.length === 0) return { error: 'Lead not found', status: 404 }
+  if (!found.ok) return { error: 'Erreur de base de données', status: 500 }
+  if (!Array.isArray(found.data) || found.data.length === 0) return { error: 'Prospect introuvable', status: 404 }
   return { business: found.data[0] }
 }
 
@@ -704,16 +704,16 @@ async function handleLeads(request, env, url) {
 
   if (url.pathname === '/api/leads/refresh') {
     if (!['google_places', 'google_maps'].includes(business.source)) {
-      return json({ error: 'not_refreshable', message: 'This lead does not come from a refreshable live source' }, 400)
+      return json({ error: 'not_refreshable', message: 'Ce prospect ne vient pas d’une source réelle actualisable' }, 400)
     }
     if (business.source !== 'google_places') {
-      return json({ error: 'not_refreshable', message: 'This lead cannot be refreshed on the server' }, 400)
+      return json({ error: 'not_refreshable', message: 'Ce prospect ne peut pas être actualisé sur le serveur' }, 400)
     }
     if (!env.GOOGLE_PLACES_API_KEY) {
-      return json({ error: 'not_configured', message: 'Live search is not configured' }, 503)
+      return json({ error: 'not_configured', message: 'La recherche en direct n’est pas configurée' }, 503)
     }
     if (!business.source_id) {
-      return json({ error: 'no_source_id', message: 'This lead has no Google place id' }, 400)
+      return json({ error: 'no_source_id', message: 'Ce prospect n’a pas d’identifiant Google place' }, 400)
     }
 
     let place
@@ -729,12 +729,12 @@ async function handleLeads(request, env, url) {
         },
       )
       if (!res.ok) {
-        return json({ error: 'source_failed', message: `Google Places details failed (HTTP ${res.status})` }, 502)
+        return json({ error: 'source_failed', message: `Échec des détails Google Places (HTTP ${res.status})` }, 502)
       }
       place = await res.json()
     } catch (err) {
       const detail = String(err?.message || err).slice(0, 120)
-      return json({ error: 'source_failed', message: `The record could not be read right now (${detail})` }, 502)
+      return json({ error: 'source_failed', message: `La fiche n’a pas pu être lue pour le moment (${detail})` }, 502)
     }
 
     const phone = place.nationalPhoneNumber || place.internationalPhoneNumber || null
@@ -744,8 +744,8 @@ async function handleLeads(request, env, url) {
     const found = [phone && 'phone', website && 'website'].filter(Boolean)
     const today = new Date().toISOString().slice(0, 10)
     const note = found.length
-      ? `Refreshed on ${today}. Published contact details: ${found.join(', ')}.`
-      : `Refreshed on ${today}. No phone or website is published for this business.`
+      ? `Actualisé le ${today}. Coordonnées publiées : ${found.join(', ')}.`
+      : `Actualisé le ${today}. Aucun téléphone ni site web n’est publié pour cette entreprise.`
 
     const patch = {
       phone: phone || business.phone,
@@ -762,7 +762,7 @@ async function handleLeads(request, env, url) {
     patch.score_breakdown = breakdown
 
     const updated = await patchBusiness(env, business.id, patch)
-    if (!updated) return json({ error: 'update_failed', message: 'The update could not be saved.' }, 500)
+    if (!updated) return json({ error: 'update_failed', message: 'La mise à jour n’a pas pu être enregistrée.' }, 500)
 
     return json({
       ok: true,
@@ -776,13 +776,13 @@ async function handleLeads(request, env, url) {
   }
 
   if (!business.website) {
-    return json({ ok: true, checked: false, status: 'no_website', message: 'No website on file for this business.' })
+    return json({ ok: true, checked: false, status: 'no_website', message: 'Aucun site web enregistré pour cette entreprise.' })
   }
 
   let websiteUrl
   try { websiteUrl = new URL(String(business.website)) } catch { websiteUrl = null }
   if (!websiteUrl || !/^https?:$/.test(websiteUrl.protocol) || isPrivateHost(websiteUrl.hostname)) {
-    return json({ error: 'bad_website', message: 'Website URL not allowed' }, 400)
+    return json({ error: 'bad_website', message: 'URL de site web non autorisée' }, 400)
   }
 
   let reachable = false
@@ -795,9 +795,9 @@ async function handleLeads(request, env, url) {
     })
     reachable = true
     try { await res.body?.cancel?.() } catch {}
-    message = `Website host answered a reachability check on ${new Date().toISOString().slice(0, 10)} (HTTP status is not readable cross-origin).`
+    message = `Le site web a répondu à un contrôle d’accessibilité le ${new Date().toISOString().slice(0, 10)} (le code HTTP n’est pas lisible depuis une autre origine).`
   } catch (err) {
-    message = `Website could not be reached: ${err?.name === 'TimeoutError' ? 'request timed out' : String(err?.message || err).slice(0, 120)}.`
+    message = `Le site web n’a pas pu être joint : ${err?.name === 'TimeoutError' ? 'délai dépassé' : String(err?.message || err).slice(0, 120)}.`
   }
 
   const status = reachable ? 'website_reachable' : 'website_unreachable'
@@ -809,7 +809,7 @@ async function handleLeads(request, env, url) {
     quality_score: score,
     score_breakdown: breakdown,
   })
-  if (!updated) return json({ error: 'update_failed', message: 'The update could not be saved.' }, 500)
+  if (!updated) return json({ error: 'update_failed', message: 'La mise à jour n’a pas pu être enregistrée.' }, 500)
 
   return json({ ok: true, checked: true, status, httpStatus: null, message, business: updated })
 }
@@ -1044,10 +1044,10 @@ async function handleSlickPay(request, env, url) {
   }
 
   if (url.pathname === '/api/slickpay/checkout') {
-    if (!env.SLICKPAY_PUBLIC_KEY) return json({ error: 'SlickPay is not configured yet.' }, 503)
+    if (!env.SLICKPAY_PUBLIC_KEY) return json({ error: 'SlickPay n’est pas encore configuré.' }, 503)
     const planId = String(body.plan || '')
     const plan = SLICKPAY_PLANS[planId]
-    if (!plan) return json({ error: 'Unknown plan' }, 400)
+    if (!plan) return json({ error: 'Plan inconnu' }, 400)
 
     const fullName = String(user.user_metadata?.full_name || body.fullName || 'Client AGENT FOX').trim()
     const parts = fullName.split(/\s+/)
@@ -1076,7 +1076,7 @@ async function handleSlickPay(request, env, url) {
     })
     const data = created.data || {}
     if (!created.ok || Number(data.success) !== 1 || !data.url) {
-      const message = data.message || (Array.isArray(data.errors) ? data.errors.join(' ') : '') || 'SlickPay refused the payment request.'
+      const message = data.message || (Array.isArray(data.errors) ? data.errors.join(' ') : '') || 'SlickPay a refusé la demande de paiement.'
       return json({ error: message }, 502)
     }
     await savePendingInvoice(env, data.id, user.id, planId, plan.credits).catch(() => {})

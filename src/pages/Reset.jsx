@@ -26,7 +26,7 @@ function strengthOf(value) {
   return Math.min(4, score)
 }
 
-const STRENGTH_LABEL = ['Too short', 'Weak', 'Fair', 'Good', 'Strong']
+const STRENGTH_LABEL = ['Trop court', 'Faible', 'Moyen', 'Bon', 'Fort']
 
 export default function Reset() {
   const navigate = useNavigate()
@@ -70,11 +70,11 @@ export default function Reset() {
     event.preventDefault()
     setError('')
     if (password.length < 8) {
-      setError('Password must be at least 8 characters long.')
+      setError('Le mot de passe doit contenir au moins 8 caractères.')
       return
     }
     if (password !== confirm) {
-      setError('Passwords do not match.')
+      setError('Les mots de passe ne correspondent pas.')
       return
     }
     setBusy(true)
@@ -101,31 +101,31 @@ export default function Reset() {
           <span className="rp-logo"><img src={logo} alt="AGENT FOX" /></span>
           <span className="rp-brand-text">
             <strong>AGENT FOX</strong>
-            <small>Find smarter. Grow faster.</small>
+            <small>Cherchez mieux. Vendez plus vite.</small>
           </span>
         </Link>
 
         <section className="rp-card">
           <header className="rp-head">
-            <span className="rp-badge"><Icon name="shield" size={13} /> Secure reset</span>
-            <h1>Choose a new password</h1>
-            <p>Your reset link is valid for one hour.</p>
+            <span className="rp-badge"><Icon name="shield" size={13} /> Réinitialisation sécurisée</span>
+            <h1>Choisissez un nouveau mot de passe</h1>
+            <p>Votre lien de réinitialisation est valide une heure.</p>
           </header>
 
           {status === 'checking' ? (
             <div className="rp-state">
               <span className="rp-spinner" aria-hidden="true" />
-              <p>Checking your reset link…</p>
+              <p>Vérification de votre lien…</p>
             </div>
           ) : status === 'missing' ? (
             <div className="rp-state">
               <span className="rp-state-icon rp-warn"><Icon name="alert" size={20} /></span>
               <div>
-                <strong>This link is not valid or has expired.</strong>
+                <strong>Ce lien n'est pas valide ou a expiré.</strong>
                 {note ? <p className="rp-note">{note}</p> : null}
               </div>
               <Link className="rp-btn" to="/forgot">
-                Request a new link
+                Demander un nouveau lien
                 <Icon name="arrow" size={16} />
               </Link>
             </div>
@@ -133,8 +133,8 @@ export default function Reset() {
             <div className="rp-state">
               <span className="rp-state-icon rp-ok"><Icon name="check" size={20} /></span>
               <div>
-                <strong>Password updated.</strong>
-                <p className="rp-note">Redirecting to sign in…</p>
+                <strong>Mot de passe mis à jour.</strong>
+                <p className="rp-note">Redirection vers la connexion…</p>
               </div>
             </div>
           ) : (
@@ -147,7 +147,7 @@ export default function Reset() {
               ) : null}
 
               <label className="rp-field">
-                <span className="rp-label">New password</span>
+                <span className="rp-label">Nouveau mot de passe</span>
                 <span className="rp-input">
                   <Icon name="shield" size={16} />
                   <input
@@ -156,15 +156,15 @@ export default function Reset() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="At least 8 characters"
+                    placeholder="Au moins 8 caractères"
                   />
                   <button
                     type="button"
                     className="rp-toggle"
                     onClick={() => setShow((v) => !v)}
-                    aria-label={show ? 'Hide password' : 'Show password'}
+                    aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
                   >
-                    {show ? 'Hide' : 'Show'}
+                    {show ? 'Masquer' : 'Afficher'}
                   </button>
                 </span>
               </label>
@@ -175,11 +175,11 @@ export default function Reset() {
                     <i key={step} className={strength >= step && password ? 'on' : ''} />
                   ))}
                 </span>
-                <small>{password ? STRENGTH_LABEL[strength] : 'Use 12+ characters with a number and a symbol.'}</small>
+                <small>{password ? STRENGTH_LABEL[strength] : 'Utilisez 12 caractères ou plus, avec un chiffre et un symbole.'}</small>
               </div>
 
               <label className="rp-field">
-                <span className="rp-label">Confirm new password</span>
+                <span className="rp-label">Confirmer le nouveau mot de passe</span>
                 <span className="rp-input">
                   <Icon name="check" size={16} />
                   <input
@@ -188,24 +188,24 @@ export default function Reset() {
                     required
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}
-                    placeholder="Repeat the password"
+                    placeholder="Répétez le mot de passe"
                   />
                 </span>
               </label>
 
               <button className="rp-btn" disabled={busy}>
-                {busy ? 'Updating…' : 'Update password'}
+                {busy ? 'Mise à jour…' : 'Mettre à jour le mot de passe'}
                 {busy ? null : <Icon name="arrow" size={16} />}
               </button>
             </form>
           )}
 
           <p className="rp-foot">
-            <Link to="/login">Back to sign in</Link>
+            <Link to="/login">Retour à la connexion</Link>
           </p>
         </section>
 
-        <p className="rp-legal">Every record keeps its verification status. No record is invented.</p>
+        <p className="rp-legal">Chaque fiche garde son statut de vérification. Aucune fiche n'est inventée.</p>
       </main>
     </div>
   )

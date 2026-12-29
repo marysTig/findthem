@@ -18,12 +18,12 @@ export function scoreLead(record, ctx = {}) {
     wantedCats.includes(record.category_key) ||
     (ctx.keyword && String(record.name || '').toLowerCase().includes(String(ctx.keyword).toLowerCase()))
   add(
-    'Business matches the selected category',
+    'L’entreprise correspond à la catégorie choisie',
     catMatch ? 25 : 0,
     25,
     catMatch
-      ? `Listed as “${record.category_label || record.category_key}” in the selected category set.`
-      : 'Category of the record does not match the requested categories.',
+      ? `Classée « ${record.category_label || record.category_key} » dans la catégorie sélectionnée.`
+      : 'La catégorie de la fiche ne correspond pas aux catégories demandées.',
   )
 
   const cityOk = !ctx.city || normalize(record.city) === normalize(ctx.city)
@@ -31,39 +31,39 @@ export function scoreLead(record, ctx = {}) {
   const countryOk = !ctx.country || normalize(record.country) === normalize(ctx.country)
   const locMatch = cityOk && regionOk && countryOk
   add(
-    'Business matches the selected location',
+    'L’entreprise correspond au lieu choisi',
     locMatch ? 25 : 0,
     25,
     locMatch
-      ? `Address resolves to ${[record.city, record.region, record.country].filter(Boolean).join(', ')}.`
-      : 'Location does not fully match the requested city / region / country.',
+      ? `L’adresse correspond à ${[record.city, record.region, record.country].filter(Boolean).join(', ')}.`
+      : 'Le lieu ne correspond pas complètement à la ville / région / pays demandé.',
   )
 
   const hasWebsite = !!record.website
-  add('Website available', hasWebsite ? 10 : 0, 10, hasWebsite ? `Website on file: ${record.website}` : 'No website published for this business.')
+  add('Site web disponible', hasWebsite ? 10 : 0, 10, hasWebsite ? `Site web enregistré : ${record.website}` : 'Aucun site web publié pour cette entreprise.')
 
   const reachable = record.verification_status === 'website_reachable'
   add(
-    'Website accessible (checked)',
+    'Site web accessible (vérifié)',
     reachable ? 10 : 0,
     10,
     reachable
-      ? 'Website responded successfully on the last verification check.'
-      : 'Website accessibility has not been confirmed by a check.',
+      ? 'Le site web a répondu correctement au dernier contrôle.'
+      : 'L’accessibilité du site n’a pas été confirmée par un contrôle.',
   )
 
-  add('Public business phone', record.phone ? 10 : 0, 10, record.phone ? 'Phone number published at the source.' : 'No phone published at the source.')
-  add('Public business email', record.email ? 10 : 0, 10, record.email ? 'Email published at the source.' : 'No email published at the source.')
+  add('Téléphone public de l’entreprise', record.phone ? 10 : 0, 10, record.phone ? 'Numéro de téléphone publié à la source.' : 'Aucun téléphone publié à la source.')
+  add('Email public de l’entreprise', record.email ? 10 : 0, 10, record.email ? 'Email publié à la source.' : 'Aucun email publié à la source.')
 
   const days = record.last_verified_at ? daysSince(record.last_verified_at) : null
   const fresh = days !== null && days <= FRESH_DAYS
   add(
-    'Information recently verified',
+    'Informations vérifiées récemment',
     fresh ? 10 : 0,
     10,
     fresh
-      ? `Last verified ${days} day(s) ago (threshold ${FRESH_DAYS} days).`
-      : 'No verification in the last 180 days.',
+      ? `Dernière vérification il y a ${days} jour(s) (seuil ${FRESH_DAYS} jours).`
+      : 'Aucune vérification dans les 180 derniers jours.',
   )
 
   return { score: Math.max(0, Math.min(100, score)), breakdown }

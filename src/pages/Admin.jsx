@@ -7,9 +7,9 @@ import AffiliateAdmin from './admin/AffiliateAdmin.jsx'
 import MarcheDzAdmin from './admin/MarcheDzAdmin.jsx'
 
 const TABS = [
-  { key: 'overview', label: 'Overview', icon: 'dashboard' },
-  { key: 'users', label: 'Users', icon: 'leads' },
-  { key: 'searches', label: 'Searches', icon: 'search' },
+  { key: 'overview', label: 'Vue d’ensemble', icon: 'dashboard' },
+  { key: 'users', label: 'Utilisateurs', icon: 'leads' },
+  { key: 'searches', label: 'Recherches', icon: 'search' },
   { key: 'leads', label: 'Catalogue', icon: 'globe' },
   { key: 'exports', label: 'Exports', icon: 'export' },
 ]
@@ -31,18 +31,18 @@ const statusTone = (status) =>
 const SECTIONS = [
   {
     key: 'leads',
-    label: 'Leads',
+    label: 'Prospects',
     icon: 'leads',
     note: 'Comptes, recherches, catalogue et exports.',
   },
   {
     key: 'affiliate',
-    label: 'Affiliate marketing',
+    label: 'Marketing d’affiliation',
     icon: 'spark',
     note: 'Produit, formation et paiements.',
     children: [
       { key: 'produit', label: 'Produit', note: 'Offres et fiches produit.' },
-      { key: 'formation', label: 'Formation affiliate', note: 'Cours et parcours affiliate.' },
+      { key: 'formation', label: 'Formation affiliation', note: 'Cours et parcours affiliation.' },
       { key: 'paiements', label: 'Commande et paiements', note: 'Commandes et suivi des paiements.' },
     ],
   },
@@ -161,7 +161,7 @@ export default function Admin() {
           adminNote: form.adminNote,
         },
       })
-      toast.push('Account updated', 'success')
+      toast.push('Compte mis à jour', 'success')
       setSelected(null)
       loadUsers(query)
       loadOverview()
@@ -178,7 +178,7 @@ export default function Admin() {
     setBusy(true)
     try {
       await api(`/api/admin/users/${selected.id}/role`, { method: 'PATCH', body: { role } })
-      toast.push(role === 'admin' ? 'Administrator access granted' : 'Administrator access removed', 'success')
+      toast.push(role === 'admin' ? 'Accès administrateur accordé' : 'Accès administrateur retiré', 'success')
       setSelected(null)
       loadUsers(query)
     } catch (err) {
@@ -189,10 +189,10 @@ export default function Admin() {
   }
 
   const remove = async (kind, id, label) => {
-    if (!window.confirm(`Delete ${label}? This cannot be undone.`)) return
+    if (!window.confirm(`Supprimer ${label} ? Cette action est irréversible.`)) return
     try {
       await api(`/api/admin/${kind}/${id}`, { method: 'DELETE' })
-      toast.push('Deleted', 'success')
+      toast.push('Supprimé', 'success')
       if (kind === 'searches') loadSearches()
       if (kind === 'leads') loadLeads(leadQuery, leadPage)
       if (kind === 'exports') loadExports()
@@ -209,13 +209,13 @@ export default function Admin() {
       <header className="page-head">
         <div>
           <span className="eyebrow">Administration</span>
-          <h1>{section === 'affiliate' ? 'Affiliate marketing' : section === 'gros' ? 'Marché du gros' : 'Admin console'}</h1>
+          <h1>{section === 'affiliate' ? 'Marketing d’affiliation' : section === 'gros' ? 'Marché du gros' : 'Console d’administration'}</h1>
           <p className="muted">
             {section === 'affiliate'
               ? 'Import du catalogue, tarifs de livraison, commandes et commissions.'
               : section === 'gros'
                 ? 'Import des groupes du marché algérien.'
-                : 'Every account, search, lead and export across the product.'}
+                : 'Tous les comptes, recherches, prospects et exports de la plateforme.'}
           </p>
         </div>
         <span className="pill pill-amber"><Icon name="shield" size={14} /> Admin</span>
@@ -246,25 +246,25 @@ export default function Admin() {
       ) : null}
 
       {section === 'leads' && tab === 'overview' ? (
-        !overview ? <Spinner label="Loading admin metrics…" /> : (
+        !overview ? <Spinner label="Chargement des statistiques…" /> : (
           <div className="stack gap-20">
             <div className="stat-grid">
-              <Stat icon="leads" tone="blue" label="Accounts" value={stats.users} note={`${numberFmt(stats.admins)} admin`} />
-              <Stat icon="spark" tone="green" label="Active plans" value={stats.activeUsers} note={`${numberFmt(stats.newUsers7d)} new / 7d`} />
-              <Stat icon="search" tone="slate" label="Searches" value={stats.searches} note={`${numberFmt(stats.searches7d)} / 7d`} />
-              <Stat icon="globe" tone="purple" label="Leads in catalogue" value={stats.businesses} note={`${numberFmt(stats.savedLeads)} saved`} />
+              <Stat icon="leads" tone="blue" label="Comptes" value={stats.users} note={`${numberFmt(stats.admins)} admin`} />
+              <Stat icon="spark" tone="green" label="Plans actifs" value={stats.activeUsers} note={`${numberFmt(stats.newUsers7d)} nouveaux / 7 j`} />
+              <Stat icon="search" tone="slate" label="Recherches" value={stats.searches} note={`${numberFmt(stats.searches7d)} / 7 j`} />
+              <Stat icon="globe" tone="purple" label="Prospects au catalogue" value={stats.businesses} note={`${numberFmt(stats.savedLeads)} enregistrés`} />
               <Stat icon="export" tone="slate" label="Exports" value={stats.exports} />
-              <Stat icon="billing" tone="amber" label="Credits spent" value={stats.creditsSpent} note={`${numberFmt(stats.creditsRemaining)} remaining`} />
+              <Stat icon="billing" tone="amber" label="Crédits dépensés" value={stats.creditsSpent} note={`${numberFmt(stats.creditsRemaining)} restants`} />
             </div>
 
             <div className="grid-main">
               <Card>
-                <CardHeader title="Latest accounts" subtitle="Newest signups." actions={
-                  <button className="btn btn-ghost btn-sm" onClick={() => setTab('users')}>Manage users</button>
+                <CardHeader title="Derniers comptes" subtitle="Inscriptions les plus récentes." actions={
+                  <button className="btn btn-ghost btn-sm" onClick={() => setTab('users')}>Gérer les utilisateurs</button>
                 } />
                 <div className="table-wrap">
                   <table className="table">
-                    <thead><tr><th>User</th><th>Plan</th><th>Status</th><th className="num">Credits</th><th>Joined</th></tr></thead>
+                    <thead><tr><th>Utilisateur</th><th>Plan</th><th>Statut</th><th className="num">Crédits</th><th>Inscrit le</th></tr></thead>
                     <tbody>
                       {(users?.users || []).slice(0, 8).map((u) => (
                         <tr key={u.id}>
@@ -275,23 +275,23 @@ export default function Admin() {
                           <td className="muted">{fmtDate(u.createdAt)}</td>
                         </tr>
                       ))}
-                      {!users?.users?.length ? <tr><td colSpan={5} className="muted">Open the Users tab to load accounts.</td></tr> : null}
+                      {!users?.users?.length ? <tr><td colSpan={5} className="muted">Ouvrez l’onglet Utilisateurs pour charger les comptes.</td></tr> : null}
                     </tbody>
                   </table>
                 </div>
               </Card>
 
               <Card>
-                <CardHeader title="Platform" subtitle="What this console can do." />
+                <CardHeader title="Plateforme" subtitle="Ce que cette console permet de faire." />
                 <div className="stack gap-8">
-                  <div className="source-row"><div><strong>Users</strong><p className="small muted">Plan, credits, status, admin role.</p></div><Icon name="leads" size={16} /></div>
-                  <div className="source-row"><div><strong>Searches</strong><p className="small muted">Every run with its credit usage.</p></div><Icon name="search" size={16} /></div>
-                  <div className="source-row"><div><strong>Catalogue</strong><p className="small muted">Shared businesses, deletable.</p></div><Icon name="globe" size={16} /></div>
-                  <div className="source-row"><div><strong>Exports</strong><p className="small muted">Files generated by any account.</p></div><Icon name="export" size={16} /></div>
+                  <div className="source-row"><div><strong>Utilisateurs</strong><p className="small muted">Plan, crédits, statut, rôle admin.</p></div><Icon name="leads" size={16} /></div>
+                  <div className="source-row"><div><strong>Recherches</strong><p className="small muted">Chaque recherche et ses crédits utilisés.</p></div><Icon name="search" size={16} /></div>
+                  <div className="source-row"><div><strong>Catalogue</strong><p className="small muted">Entreprises partagées, supprimables.</p></div><Icon name="globe" size={16} /></div>
+                  <div className="source-row"><div><strong>Exports</strong><p className="small muted">Fichiers générés par tous les comptes.</p></div><Icon name="export" size={16} /></div>
                 </div>
                 <p className="small muted mt-12">
-                  Credit changes are journaled in <strong>credit_ledger</strong>. Accounts with status
-                  “suspended” can no longer sign in to the workspace.
+                  Les changements de crédits sont journalisés dans <strong>credit_ledger</strong>. Les comptes au statut
+                  « suspended » ne peuvent plus se connecter à l’espace de travail.
                 </p>
               </Card>
             </div>
@@ -303,18 +303,18 @@ export default function Admin() {
         <div className="stack gap-20">
           <Card>
             <CardHeader
-              title="Accounts"
-              subtitle={users ? `${numberFmt(users.total)} account(s)` : 'Loading…'}
+              title="Comptes"
+              subtitle={users ? `${numberFmt(users.total)} compte(s)` : 'Chargement…'}
               actions={
                 <div className="row gap-8">
                   <input
                     className="input"
-                    placeholder="Search email, name, company"
+                    placeholder="Rechercher email, nom, entreprise"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     style={{ maxWidth: 260 }}
                   />
-                  <button className="btn btn-secondary btn-sm" onClick={() => loadUsers(query)}>Search</button>
+                  <button className="btn btn-secondary btn-sm" onClick={() => loadUsers(query)}>Rechercher</button>
                 </div>
               }
             />
@@ -323,7 +323,7 @@ export default function Admin() {
               <div className="alert alert-info slim stack gap-12">
                 <div className="row between wrap">
                   <strong>{selected.fullName || selected.email}</strong>
-                  <button className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}>Close</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}>Fermer</button>
                 </div>
                 <div className="row gap-8 wrap">
                   <label className="stack gap-4 small">
@@ -333,13 +333,13 @@ export default function Admin() {
                     </select>
                   </label>
                   <label className="stack gap-4 small">
-                    Status
+                    Statut
                     <select className="input" value={form.planStatus} onChange={(e) => setForm({ ...form, planStatus: e.target.value })}>
                       {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
                   </label>
                   <label className="stack gap-4 small">
-                    Credits
+                    Crédits
                     <input
                       className="input"
                       type="number"
@@ -350,33 +350,33 @@ export default function Admin() {
                     />
                   </label>
                   <label className="stack gap-4 small" style={{ flex: 1, minWidth: 220 }}>
-                    Internal note
+                    Note interne
                     <input
                       className="input"
                       value={form.adminNote}
                       onChange={(e) => setForm({ ...form, adminNote: e.target.value })}
-                      placeholder="Only admins can read this"
+                      placeholder="Visible uniquement par les admins"
                     />
                   </label>
                 </div>
                 <div className="row gap-8 wrap">
                   <button className="btn btn-primary btn-sm" onClick={saveUser} disabled={busy}>
-                    {busy ? 'Saving…' : 'Save changes'}
+                    {busy ? 'Enregistrement…' : 'Enregistrer les modifications'}
                   </button>
                   <button className="btn btn-secondary btn-sm" onClick={toggleRole} disabled={busy}>
-                    <Icon name="shield" size={14} /> {selected.role === 'admin' ? 'Remove admin' : 'Make admin'}
+                    <Icon name="shield" size={14} /> {selected.role === 'admin' ? 'Retirer admin' : 'Rendre admin'}
                   </button>
                 </div>
               </div>
             ) : null}
 
-            {!users ? <Spinner label="Loading accounts…" /> : users.users.length === 0 ? (
-              <EmptyState icon="leads" title="No account found" body="Try another email or clear the search." />
+            {!users ? <Spinner label="Chargement des comptes…" /> : users.users.length === 0 ? (
+              <EmptyState icon="leads" title="Aucun compte trouvé" body="Essayez un autre email ou effacez la recherche." />
             ) : (
               <div className="table-wrap">
                 <table className="table">
                   <thead>
-                    <tr><th>User</th><th>Company</th><th>Plan</th><th>Status</th><th className="num">Credits</th><th>Role</th><th>Joined</th><th /></tr>
+                    <tr><th>Utilisateur</th><th>Entreprise</th><th>Plan</th><th>Statut</th><th className="num">Crédits</th><th>Rôle</th><th>Inscrit le</th><th /></tr>
                   </thead>
                   <tbody>
                     {users.users.map((u) => (
@@ -386,9 +386,9 @@ export default function Admin() {
                         <td className="muted">{u.plan}</td>
                         <td><span className={`pill pill-${statusTone(u.planStatus)}`}>{u.planStatus}</span></td>
                         <td className="num">{numberFmt(u.creditsRemaining)}</td>
-                        <td>{u.role === 'admin' ? <span className="pill pill-amber">admin</span> : <span className="muted small">user</span>}</td>
+                        <td>{u.role === 'admin' ? <span className="pill pill-amber">admin</span> : <span className="muted small">utilisateur</span>}</td>
                         <td className="muted">{fmtDate(u.createdAt)}</td>
-                        <td className="right"><button className="link small" onClick={() => pickUser(u)}>Manage</button></td>
+                        <td className="right"><button className="link small" onClick={() => pickUser(u)}>Gérer</button></td>
                       </tr>
                     ))}
                   </tbody>
@@ -401,14 +401,14 @@ export default function Admin() {
 
       {section === 'leads' && tab === 'searches' ? (
         <Card>
-          <CardHeader title="All searches" subtitle="Last 200 runs across every account." />
-          {!searches ? <Spinner label="Loading searches…" /> : searches.rows.length === 0 ? (
-            <EmptyState icon="search" title="No search yet" body="Searches run by any account will appear here." />
+          <CardHeader title="Toutes les recherches" subtitle="Les 200 dernières recherches de tous les comptes." />
+          {!searches ? <Spinner label="Chargement des recherches…" /> : searches.rows.length === 0 ? (
+            <EmptyState icon="search" title="Aucune recherche" body="Les recherches de tous les comptes apparaîtront ici." />
           ) : (
             <div className="table-wrap">
               <table className="table">
                 <thead>
-                  <tr><th>Search</th><th>User</th><th>Source</th><th className="num">Leads</th><th className="num">Credits</th><th>When</th><th /></tr>
+                  <tr><th>Recherche</th><th>Utilisateur</th><th>Source</th><th className="num">Prospects</th><th className="num">Crédits</th><th>Date</th><th /></tr>
                 </thead>
                 <tbody>
                   {searches.rows.map((s) => (
@@ -420,7 +420,7 @@ export default function Admin() {
                       <td className="num">{s.creditsSpent || '—'}</td>
                       <td className="muted">{fmtDateTime(s.createdAt)}</td>
                       <td className="right">
-                        <button className="btn btn-ghost btn-sm" onClick={() => remove('searches', s.id, `search “${s.label}”`)}>
+                        <button className="btn btn-ghost btn-sm" onClick={() => remove('searches', s.id, `la recherche “${s.label}”`)}>
                           <Icon name="trash" size={14} />
                         </button>
                       </td>
@@ -436,29 +436,29 @@ export default function Admin() {
       {section === 'leads' && tab === 'leads' ? (
         <Card>
           <CardHeader
-            title="Business catalogue"
-            subtitle={leads ? `${numberFmt(leads.total)} record(s) — shared by every account` : 'Loading…'}
+            title="Catalogue d’entreprises"
+            subtitle={leads ? `${numberFmt(leads.total)} fiche(s) — partagées par tous les comptes` : 'Chargement…'}
             actions={
               <div className="row gap-8">
                 <input
                   className="input"
-                  placeholder="Search name, city, category"
+                  placeholder="Rechercher nom, ville, catégorie"
                   value={leadQuery}
                   onChange={(e) => setLeadQuery(e.target.value)}
                   style={{ maxWidth: 260 }}
                 />
-                <button className="btn btn-secondary btn-sm" onClick={() => { setLeadPage(1); loadLeads(leadQuery, 1) }}>Search</button>
+                <button className="btn btn-secondary btn-sm" onClick={() => { setLeadPage(1); loadLeads(leadQuery, 1) }}>Rechercher</button>
               </div>
             }
           />
-          {!leads ? <Spinner label="Loading catalogue…" /> : leads.rows.length === 0 ? (
-            <EmptyState icon="globe" title="No record found" body="Run a live search in the app to fill the catalogue." />
+          {!leads ? <Spinner label="Chargement du catalogue…" /> : leads.rows.length === 0 ? (
+            <EmptyState icon="globe" title="Aucune fiche trouvée" body="Lancez une recherche réelle dans l’application pour remplir le catalogue." />
           ) : (
             <>
               <div className="table-wrap">
                 <table className="table">
                   <thead>
-                    <tr><th>Business</th><th>Category</th><th>City</th><th>Phone</th><th className="num">Score</th><th>Source</th><th /></tr>
+                    <tr><th>Entreprise</th><th>Catégorie</th><th>Ville</th><th>Téléphone</th><th className="num">Score</th><th>Source</th><th /></tr>
                   </thead>
                   <tbody>
                     {leads.rows.map((b) => (
@@ -480,10 +480,10 @@ export default function Admin() {
                 </table>
               </div>
               <div className="row between mt-12">
-                <span className="small muted">Page {leads.page} of {leads.pages}</span>
+                <span className="small muted">Page {leads.page} sur {leads.pages}</span>
                 <div className="row gap-8">
-                  <button className="btn btn-ghost btn-sm" disabled={leads.page <= 1} onClick={() => loadLeads(leadQuery, leadPage - 1)}>Previous</button>
-                  <button className="btn btn-ghost btn-sm" disabled={leads.page >= leads.pages} onClick={() => loadLeads(leadQuery, leadPage + 1)}>Next</button>
+                  <button className="btn btn-ghost btn-sm" disabled={leads.page <= 1} onClick={() => loadLeads(leadQuery, leadPage - 1)}>Précédent</button>
+                  <button className="btn btn-ghost btn-sm" disabled={leads.page >= leads.pages} onClick={() => loadLeads(leadQuery, leadPage + 1)}>Suivant</button>
                 </div>
               </div>
             </>
@@ -493,13 +493,13 @@ export default function Admin() {
 
       {section === 'leads' && tab === 'exports' ? (
         <Card>
-          <CardHeader title="All exports" subtitle="Files generated by any account." />
-          {!exportsData ? <Spinner label="Loading exports…" /> : exportsData.rows.length === 0 ? (
-            <EmptyState icon="export" title="No export yet" body="Generated CSV/XLSX files will appear here." />
+          <CardHeader title="Tous les exports" subtitle="Fichiers générés par tous les comptes." />
+          {!exportsData ? <Spinner label="Chargement des exports…" /> : exportsData.rows.length === 0 ? (
+            <EmptyState icon="export" title="Aucun export" body="Les fichiers CSV/XLSX générés apparaîtront ici." />
           ) : (
             <div className="table-wrap">
               <table className="table">
-                <thead><tr><th>File</th><th>User</th><th>Format</th><th className="num">Leads</th><th>When</th><th /></tr></thead>
+                <thead><tr><th>Fichier</th><th>Utilisateur</th><th>Format</th><th className="num">Prospects</th><th>Date</th><th /></tr></thead>
                 <tbody>
                   {exportsData.rows.map((e) => (
                     <tr key={e.id}>

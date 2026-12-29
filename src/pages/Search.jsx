@@ -136,11 +136,11 @@ export default function SearchPage() {
     event?.preventDefault()
     setBlocked(null)
     if (!country && !region && cities.length === 0) {
-      toast.push('Choose a location first.', 'error')
+      toast.push('Choisissez d’abord un lieu.', 'error')
       return
     }
     if (categories.length === 0 && !customCategory && !allCategories) {
-      toast.push('Select at least one business category.', 'error')
+      toast.push('Choisissez au moins une catégorie d’entreprise.', 'error')
       return
     }
     setRunning(true)
@@ -154,7 +154,7 @@ export default function SearchPage() {
         },
       })
       setSearchInfo(result)
-                    toast.push(`${result.resultsCount} lead(s) found · ${result.creditsSpent} credit(s) used · added to My leads`, 'success')
+                    toast.push(`${result.resultsCount} prospect(s) trouvé(s) · ${result.creditsSpent} crédit(s) utilisé(s) · ajoutés à Mes prospects`, 'success')
       await refresh()
       await loadResults(result.searchId, { page: 1, filters: blankFilters })
     } catch (err) {
@@ -221,7 +221,7 @@ export default function SearchPage() {
     if (!selection.size) return
     try {
       const res = await api('/api/saved', { method: 'POST', body: { businessIds: [...selection] } })
-      toast.push(`${res.added} lead(s) saved${res.added < selection.size ? ' — the rest were already saved' : ''}`, 'success')
+      toast.push(`${res.added} prospect(s) enregistré(s)${res.added < selection.size ? ' — le reste était déjà enregistré' : ''}`, 'success')
       setRows((prev) => prev.map((r) => (selection.has(r.id) ? { ...r, savedId: r.savedId || 'saved' } : r)))
       setSelection(new Set())
     } catch (err) {
@@ -240,7 +240,7 @@ export default function SearchPage() {
         filters,
         businessIds: selection.size ? [...selection] : [],
       })
-      toast.push(`Exported ${res.count} lead(s)${res.skipped ? ` — ${res.skipped} record(s) skipped` : ''}`, 'success')
+      toast.push(`${res.count} prospect(s) exporté(s)${res.skipped ? ` — ${res.skipped} fiche(s) ignorée(s)` : ''}`, 'success')
     } catch (err) {
       toast.push(err.message, 'error')
     } finally {
@@ -263,19 +263,19 @@ export default function SearchPage() {
 
   const advancedLocked = limits.advancedFilters === false
 
-  if (!meta) return <Spinner label="Loading discovery tools…" />
+  if (!meta) return <Spinner label="Chargement des outils de recherche…" />
 
   return (
     <div className="page stack gap-20">
       <header className="page-head">
         <div>
-          <span className="eyebrow">Discovery</span>
-          <h1>Find new leads</h1>
-          <p className="muted">Pick a market, choose categories, and run a compliant data search.</p>
+          <span className="eyebrow">Découverte</span>
+          <h1>Trouver de nouveaux prospects</h1>
+          <p className="muted">Choisissez un marché, sélectionnez des catégories et lancez une recherche de données.</p>
         </div>
         <div className="row gap-8">
-          <span className="pill pill-blue"><Icon name="spark" size={14} /> {session?.user?.creditsRemaining ?? 0} credits</span>
-          <Link to="/app/billing" className="btn btn-primary btn-sm">Get more credits</Link>
+          <span className="pill pill-blue"><Icon name="spark" size={14} /> {session?.user?.creditsRemaining ?? 0} crédits</span>
+          <Link to="/app/billing" className="btn btn-primary btn-sm">Obtenir plus de crédits</Link>
         </div>
       </header>
 
@@ -283,44 +283,44 @@ export default function SearchPage() {
         <form onSubmit={runSearch} className="stack gap-16">
           <div className="grid-3">
             <label className="field">
-              <span className="field-label">Country</span>
+              <span className="field-label">Pays</span>
               <select
                 className="input"
                 value={country}
                 onChange={(e) => { setCountry(e.target.value); setRegion(''); setCities([]) }}
               >
-                <option value="">All countries</option>
+                <option value="">Tous les pays</option>
                 {countries.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
               </select>
             </label>
 
             <label className="field">
-              <span className="field-label">State / region</span>
+              <span className="field-label">Région / wilaya</span>
               <select
                 className="input"
                 value={region}
                 onChange={(e) => { setRegion(e.target.value); setCities([]) }}
                 disabled={!activeCountry}
               >
-                <option value="">{activeCountry ? 'All regions' : 'Choose a country first'}</option>
+                <option value="">{activeCountry ? 'Toutes les régions' : 'Choisissez d’abord un pays'}</option>
                 {(activeCountry?.regions || []).map((r) => <option key={r} value={r}>{r}</option>)}
               </select>
             </label>
 
             <label className="field">
-              <span className="field-label">Number of results</span>
+              <span className="field-label">Nombre de résultats</span>
               <select className="input" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
                 {[10, 25, 50, 100, 200].filter((n) => n <= (limits.maxResults || 100)).map((n) => (
-                  <option key={n} value={n}>{n} results</option>
+                  <option key={n} value={n}>{n} résultats</option>
                 ))}
               </select>
             </label>
           </div>
 
           <div className="field">
-            <span className="field-label">Cities <span className="muted">(select one or more{activeCountry ? ` — ${activeCountry.name}` : ''})</span></span>
+            <span className="field-label">Villes <span className="muted">(sélectionnez-en une ou plusieurs{activeCountry ? ` — ${activeCountry.name}` : ''})</span></span>
             <div className="chips">
-              {!activeCountry ? <p className="small muted">Choose a country to see its cities.</p> : null}
+              {!activeCountry ? <p className="small muted">Choisissez un pays pour voir ses villes.</p> : null}
               {cityOptions.map((c) => (
                 <button
                   type="button"
@@ -331,13 +331,13 @@ export default function SearchPage() {
                   {c.city}
                 </button>
               ))}
-              {activeCountry && cityOptions.length === 0 ? <p className="small muted">No city in this region — clear the region filter.</p> : null}
+              {activeCountry && cityOptions.length === 0 ? <p className="small muted">Aucune ville dans cette région — effacez le filtre de région.</p> : null}
             </div>
           </div>
 
           <div className="field">
             <span className="field-label">
-              Business categories <span className="muted">(multi-select)</span>
+              Catégories d’entreprises <span className="muted">(choix multiple)</span>
             </span>
             <div className="row gap-8 wrap">
               <button
@@ -349,14 +349,14 @@ export default function SearchPage() {
               </button>
               {categories.length ? (
                 <button type="button" className="chip" onClick={() => setCategories([])}>
-                  Clear selection ({categories.length})
+                  Effacer la sélection ({categories.length})
                 </button>
               ) : null}
             </div>
 
             {allCategories ? (
               <p className="small muted">
-                No category filter: the search uses the broad term “entreprises”. Add a category or an “Autre catégorie” text to narrow it.
+                Aucun filtre de catégorie : la recherche utilise le terme large « entreprises ». Ajoutez une catégorie ou un texte « Autre catégorie » pour la préciser.
               </p>
             ) : null}
 
@@ -374,7 +374,7 @@ export default function SearchPage() {
               className="input input-sm mt-8"
               value={catFilter}
               onChange={(e) => setCatFilter(e.target.value)}
-              placeholder="Filter categories…"
+              placeholder="Filtrer les catégories…"
             />
 
             <div className="category-tree">
@@ -405,7 +405,7 @@ export default function SearchPage() {
                           className={`chip ${allOn ? 'active' : ''}`}
                           onClick={() => toggleGroupKeys(keys)}
                         >
-                          {allOn ? 'Clear group' : 'Select all'}
+                          {allOn ? 'Effacer le groupe' : 'Tout sélectionner'}
                         </button>
                         {group.subcategories.map((sub) => (
                           <button
@@ -422,24 +422,24 @@ export default function SearchPage() {
                   </div>
                 )
               })}
-              {visibleGroups.length === 0 ? <p className="small muted">No category matches this text.</p> : null}
+              {visibleGroups.length === 0 ? <p className="small muted">Aucune catégorie ne correspond à ce texte.</p> : null}
             </div>
           </div>
 
           <div className="grid-3">
             <label className="field">
-              <span className="field-label">Autre catégorie <span className="muted">(free text)</span></span>
+              <span className="field-label">Autre catégorie <span className="muted">(texte libre)</span></span>
               <input
                 className="input"
                 value={customCategory}
                 onChange={(e) => setCustomCategory(e.target.value)}
-                placeholder="e.g. coworking spaces"
+                placeholder="ex. espaces de coworking"
               />
             </label>
             <div className="field">
-              <span className="field-label">Advanced filters</span>
+              <span className="field-label">Filtres avancés</span>
               <button type="button" className="btn btn-secondary" onClick={() => setAdvancedOpen((v) => !v)}>
-                <Icon name="filter" size={15} /> {advancedOpen ? 'Hide filters' : 'Show filters'}
+                <Icon name="filter" size={15} /> {advancedOpen ? 'Masquer les filtres' : 'Afficher les filtres'}
                 {advancedLocked ? <span className="pill pill-amber">Growth</span> : null}
               </button>
             </div>
@@ -450,36 +450,36 @@ export default function SearchPage() {
               {advancedLocked ? (
                 <div className="alert alert-warn">
                   <div>
-                    <strong>Advanced filters are part of Growth.</strong>
-                    <p className="small">Your {session?.plan?.name} plan includes basic filters only.</p>
-                    <Link className="link small" to="/app/billing">Compare plans</Link>
+                    <strong>Les filtres avancés font partie du plan Growth.</strong>
+                    <p className="small">Votre plan {session?.plan?.name} inclut seulement les filtres de base.</p>
+                    <Link className="link small" to="/app/billing">Comparer les plans</Link>
                   </div>
                 </div>
               ) : null}
               <div className="grid-4">
                 <FilterSelect
-                  label="Website"
+                  label="Site web"
                   value={advanced.hasWebsite}
                   onChange={(v) => setAdvanced({ ...advanced, hasWebsite: v })}
-                  options={[{ value: 'any', label: 'Any' }, { value: 'yes', label: 'Has website' }, { value: 'no', label: 'No website' }]}
+                  options={[{ value: 'any', label: 'Indifférent' }, { value: 'yes', label: 'A un site web' }, { value: 'no', label: 'Sans site web' }]}
                 />
                 <FilterSelect
-                  label="Phone"
+                  label="Téléphone"
                   value={advanced.hasPhone}
                   onChange={(v) => setAdvanced({ ...advanced, hasPhone: v })}
-                  options={[{ value: 'any', label: 'Any' }, { value: 'yes', label: 'Has public phone' }, { value: 'no', label: 'No phone' }]}
+                  options={[{ value: 'any', label: 'Indifférent' }, { value: 'yes', label: 'A un téléphone public' }, { value: 'no', label: 'Sans téléphone' }]}
                 />
                 <FilterSelect
                   label="Email"
                   value={advanced.hasEmail}
                   onChange={(v) => setAdvanced({ ...advanced, hasEmail: v })}
-                  options={[{ value: 'any', label: 'Any' }, { value: 'yes', label: 'Has public email' }, { value: 'no', label: 'No email' }]}
+                  options={[{ value: 'any', label: 'Indifférent' }, { value: 'yes', label: 'A un email public' }, { value: 'no', label: 'Sans email' }]}
                 />
                 <FilterSelect
-                  label="Minimum lead quality"
+                  label="Qualité minimale"
                   value={String(advanced.minScore)}
                   onChange={(v) => setAdvanced({ ...advanced, minScore: Number(v) })}
-                  options={[0, 40, 60, 80].map((n) => ({ value: String(n), label: n ? `${n}+ score` : 'Any score' }))}
+                  options={[0, 40, 60, 80].map((n) => ({ value: String(n), label: n ? `Score ${n}+` : 'Tous les scores' }))}
                 />
               </div>
             </div>
@@ -487,10 +487,10 @@ export default function SearchPage() {
 
           <div className="row between wrap gap-12">
             <p className="small muted">
-              {meta.providers.some((p) => p.configured) ? 'Live business data.' : 'Live search is not available right now.'}
+              {meta.providers.some((p) => p.configured) ? 'Données d’entreprises réelles.' : 'La recherche en direct n’est pas disponible pour le moment.'}
             </p>
             <button className="btn btn-primary" disabled={running}>
-              <Icon name="search" size={16} /> {running ? 'Searching…' : 'Search businesses'}
+              <Icon name="search" size={16} /> {running ? 'Recherche…' : 'Rechercher des entreprises'}
             </button>
           </div>
         </form>
@@ -500,12 +500,12 @@ export default function SearchPage() {
         <Card className="upgrade-card">
           <div className="row between wrap gap-12">
             <div>
-              <h3>{blocked.feature === 'credits' ? 'You are out of lead credits' : 'This feature needs a higher plan'}</h3>
+              <h3>{blocked.feature === 'credits' ? 'Vous n’avez plus de crédits de prospects' : 'Cette fonctionnalité nécessite un plan supérieur'}</h3>
               <p className="muted small">{blocked.message}</p>
             </div>
             <div className="row gap-8">
-              <Link className="btn btn-primary" to="/app/billing">Get more credits</Link>
-              <button className="btn btn-ghost" onClick={() => setBlocked(null)}>Dismiss</button>
+              <Link className="btn btn-primary" to="/app/billing">Obtenir plus de crédits</Link>
+              <button className="btn btn-ghost" onClick={() => setBlocked(null)}>Fermer</button>
             </div>
           </div>
         </Card>
@@ -514,10 +514,10 @@ export default function SearchPage() {
       {searchInfo?.searchId ? (
         <Card>
           <CardHeader
-            title={searchInfo.label || 'Search results'}
+            title={searchInfo.label || 'Résultats de la recherche'}
             subtitle={
               <>
-                {numberFmt(paging.total)} result(s) · live records
+                {numberFmt(paging.total)} résultat(s) · fiches réelles
               </>
             }
             actions={
@@ -527,10 +527,10 @@ export default function SearchPage() {
                   <option value="xlsx" disabled={limits.xlsx === false}>Excel (XLSX)</option>
                 </select>
                 <button className="btn btn-secondary btn-sm" onClick={exportLeads} disabled={exporting}>
-                  <Icon name="download" size={15} /> {exporting ? 'Exporting…' : selection.size ? `Export ${selection.size}` : 'Export all'}
+                  <Icon name="download" size={15} /> {exporting ? 'Export…' : selection.size ? `Exporter ${selection.size}` : 'Tout exporter'}
                 </button>
                 <button className="btn btn-primary btn-sm" onClick={saveSelected} disabled={!selection.size}>
-                  <Icon name="plus" size={15} /> Save {selection.size || ''}
+                  <Icon name="plus" size={15} /> Enregistrer {selection.size || ''}
                 </button>
               </>
             }
@@ -545,22 +545,22 @@ export default function SearchPage() {
           <div className="result-filters">
             <input
               className="input input-sm grow"
-              placeholder="Search inside results…"
+              placeholder="Rechercher dans les résultats…"
               value={filters.q}
               onChange={(e) => setFilters({ ...filters, q: e.target.value })}
               onKeyDown={(e) => { if (e.key === 'Enter') applyFilters({ q: filters.q }) }}
             />
             <FilterSelect
-              label="Website"
+              label="Site web"
               value={filters.hasWebsite}
               onChange={(v) => applyFilters({ hasWebsite: v })}
-              options={[{ value: 'any', label: 'Any' }, { value: 'yes', label: 'Has website' }, { value: 'no', label: 'No website' }]}
+              options={[{ value: 'any', label: 'Indifférent' }, { value: 'yes', label: 'A un site web' }, { value: 'no', label: 'Sans site web' }]}
             />
             <FilterSelect
               label="Email"
               value={filters.hasEmail}
               onChange={(v) => applyFilters({ hasEmail: v })}
-              options={[{ value: 'any', label: 'Any' }, { value: 'yes', label: 'Has email' }, { value: 'no', label: 'No email' }]}
+              options={[{ value: 'any', label: 'Indifférent' }, { value: 'yes', label: 'A un email' }, { value: 'no', label: 'Sans email' }]}
             />
             <label className="mini-field checkbox">
               <input
@@ -568,32 +568,32 @@ export default function SearchPage() {
                 checked={filters.dedupe}
                 onChange={(e) => applyFilters({ dedupe: e.target.checked })}
               />
-              <span>Remove duplicates</span>
+              <span>Supprimer les doublons</span>
             </label>
           </div>
 
-          {loadingRows ? <Spinner label="Loading results…" /> : rows.length === 0 ? (
+          {loadingRows ? <Spinner label="Chargement des résultats…" /> : rows.length === 0 ? (
             <EmptyState
               icon="search"
-              title="No leads match these filters"
-              body="Try widening the location, removing filters, or raising the number of results."
+              title="Aucun prospect ne correspond à ces filtres"
+              body="Essayez un lieu plus large, retirez des filtres ou augmentez le nombre de résultats."
             />
           ) : (
             <div className="table-wrap">
               <table className="table table-leads">
                 <thead>
                   <tr>
-                    <th className="check"><input type="checkbox" checked={allOnPage} onChange={toggleAll} aria-label="Select all rows" /></th>
-                    <th className="sortable" onClick={() => changeSort('name')}>Business</th>
-                    <th className="sortable" onClick={() => changeSort('category')}>Category</th>
-                    <th className="sortable" onClick={() => changeSort('city')}>Location</th>
-                    <th>Phone</th>
+                    <th className="check"><input type="checkbox" checked={allOnPage} onChange={toggleAll} aria-label="Tout sélectionner" /></th>
+                    <th className="sortable" onClick={() => changeSort('name')}>Entreprise</th>
+                    <th className="sortable" onClick={() => changeSort('category')}>Catégorie</th>
+                    <th className="sortable" onClick={() => changeSort('city')}>Lieu</th>
+                    <th>Téléphone</th>
                     <th>Email</th>
-                    <th>Website</th>
+                    <th>Site web</th>
                     <th>Source</th>
-                    <th className="sortable" onClick={() => changeSort('status')}>Verification</th>
+                    <th className="sortable" onClick={() => changeSort('status')}>Vérification</th>
                     <th className="sortable" onClick={() => changeSort('score')}>Score</th>
-                    <th className="sortable" onClick={() => changeSort('verified')}>Last verified</th>
+                    <th className="sortable" onClick={() => changeSort('verified')}>Dernière vérification</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -604,7 +604,7 @@ export default function SearchPage() {
                           type="checkbox"
                           checked={selection.has(lead.id)}
                           onChange={() => toggleRow(lead.id)}
-                          aria-label={`Select ${lead.name}`}
+                          aria-label={`Sélectionner ${lead.name}`}
                         />
                       </td>
                       <td>
@@ -612,7 +612,7 @@ export default function SearchPage() {
                           <strong>{lead.name}</strong>
                         </button>
                         <div className="row gap-4 wrap mt-2">
-                          {lead.savedId ? <span className="pill pill-green">Saved</span> : null}
+                          {lead.savedId ? <span className="pill pill-green">Enregistré</span> : null}
                         </div>
                       </td>
                       <td className="muted">{lead.categoryLabel}</td>

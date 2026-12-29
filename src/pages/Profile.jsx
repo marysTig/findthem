@@ -34,7 +34,7 @@ export default function Profile() {
       setUpdate(null)
     } else {
       setUpdating(false)
-      toast.push(result?.error || 'The update could not start.', 'error')
+      toast.push(result?.error || 'La mise à jour n’a pas pu démarrer.', 'error')
     }
   }
 
@@ -51,7 +51,7 @@ export default function Profile() {
     try {
       const result = await saveGooglePlacesKey(places.draft)
       setPlaces({ saved: Boolean(result?.configured), draft: '' })
-      toast.push(result?.configured ? 'Search key saved on this computer' : 'Search key removed', 'success')
+      toast.push(result?.configured ? 'Clé de recherche enregistrée sur cet ordinateur' : 'Clé de recherche supprimée', 'success')
     } catch (err) {
       toast.push(err.message, 'error')
     } finally {
@@ -64,7 +64,7 @@ export default function Profile() {
     try {
       await saveGooglePlacesKey('')
       setPlaces({ saved: false, draft: '' })
-      toast.push('Search key removed', 'success')
+      toast.push('Clé de recherche supprimée', 'success')
     } catch (err) {
       toast.push(err.message, 'error')
     } finally {
@@ -78,7 +78,7 @@ export default function Profile() {
     try {
       await api('/api/profile', { method: 'PATCH', body: form })
       await refresh()
-      toast.push('Profile updated', 'success')
+      toast.push('Profil mis à jour', 'success')
     } catch (err) {
       toast.push(err.message, 'error')
     } finally {
@@ -89,7 +89,7 @@ export default function Profile() {
   const changePassword = async (event) => {
     event.preventDefault()
     if (passwords.newPassword !== passwords.confirm) {
-      toast.push('New passwords do not match', 'error')
+      toast.push('Les nouveaux mots de passe ne correspondent pas', 'error')
       return
     }
     setBusy('password')
@@ -99,7 +99,7 @@ export default function Profile() {
         body: { currentPassword: passwords.currentPassword, newPassword: passwords.newPassword },
       })
       setPasswords({ currentPassword: '', newPassword: '', confirm: '' })
-      toast.push('Password updated', 'success')
+      toast.push('Mot de passe mis à jour', 'success')
     } catch (err) {
       toast.push(err.message, 'error')
     } finally {
@@ -111,68 +111,68 @@ export default function Profile() {
     <div className="page stack gap-20">
       <header className="page-head">
         <div>
-          <span className="eyebrow">Account</span>
-          <h1>Your profile</h1>
-          <p className="muted">Personal details, security and session.</p>
+          <span className="eyebrow">Compte</span>
+          <h1>Votre profil</h1>
+          <p className="muted">Informations personnelles, sécurité et session.</p>
         </div>
       </header>
 
       <div className="grid-2">
         <Card>
-          <CardHeader title="Personal information" subtitle="Shown across your workspace." />
+          <CardHeader title="Informations personnelles" subtitle="Affichées dans votre espace de travail." />
           <form className="stack gap-16" onSubmit={saveProfile}>
             <label className="field">
-              <span className="field-label">Full name</span>
+              <span className="field-label">Nom complet</span>
               <input className="input" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} required />
             </label>
             <label className="field">
-              <span className="field-label">Company</span>
+              <span className="field-label">Entreprise</span>
               <input className="input" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
             </label>
             <label className="field">
-              <span className="field-label">Country</span>
+              <span className="field-label">Pays</span>
               <select
                 className="input"
                 required
                 value={form.country}
                 onChange={(e) => setForm({ ...form, country: e.target.value })}
               >
-                <option value="">Select your country</option>
+                <option value="">Choisissez votre pays</option>
                 {WORLD_COUNTRIES.map((name) => (
                   <option key={name} value={name}>{name}</option>
                 ))}
               </select>
-              <span className="small muted">You pay by card (CIB / Edahabia) with SlickPay.</span>
+              <span className="small muted">Vous payez par carte (CIB / Edahabia) avec SlickPay.</span>
             </label>
             <label className="field">
               <span className="field-label">Email</span>
               <input className="input" value={user?.email || ''} disabled />
-              <span className="small muted">Email addresses are fixed to the account used at signup.</span>
+              <span className="small muted">L'adresse email est liée au compte utilisé à l'inscription.</span>
             </label>
             <button className="btn btn-primary" disabled={busy === 'profile'}>
-              {busy === 'profile' ? 'Saving…' : 'Save changes'}
+              {busy === 'profile' ? 'Enregistrement…' : 'Enregistrer les modifications'}
             </button>
           </form>
         </Card>
 
         <div className="stack gap-20">
           <Card>
-            <CardHeader title="Account" subtitle={user?.isAdmin ? 'Workspace identifiers.' : 'Plan and workspace identifiers.'} />
+            <CardHeader title="Compte" subtitle={user?.isAdmin ? 'Identifiants de l’espace de travail.' : 'Plan et identifiants de l’espace de travail.'} />
             <dl className="detail-grid single">
               {!user?.isAdmin ? (
                 <div><dt>Plan</dt><dd>{session?.plan?.name} · {session?.plan?.status}</dd></div>
               ) : null}
-              <div><dt>Lead credits</dt><dd>{user?.creditsRemaining ?? 0} · 5 credits per lead</dd></div>
-              <div><dt>Member since</dt><dd>{fmtDate(user?.createdAt)}</dd></div>
-              <div><dt>Account ID</dt><dd className="mono">#{user?.id}</dd></div>
+              <div><dt>Crédits de prospects</dt><dd>{user?.creditsRemaining ?? 0} · 5 crédits par prospect</dd></div>
+              <div><dt>Membre depuis</dt><dd>{fmtDate(user?.createdAt)}</dd></div>
+              <div><dt>ID du compte</dt><dd className="mono">#{user?.id}</dd></div>
             </dl>
           </Card>
 
           <Card>
-            <CardHeader title="Password" subtitle="Use at least 8 characters." />
+            <CardHeader title="Mot de passe" subtitle="Utilisez au moins 8 caractères." />
             <form className="stack gap-16" onSubmit={changePassword}>
               <label className="field">
-                <span className="field-label">Current password</span>
+                <span className="field-label">Mot de passe actuel</span>
                 <input
                   className="input"
                   type="password"
@@ -182,7 +182,7 @@ export default function Profile() {
                 />
               </label>
               <label className="field">
-                <span className="field-label">New password</span>
+                <span className="field-label">Nouveau mot de passe</span>
                 <input
                   className="input"
                   type="password"
@@ -192,7 +192,7 @@ export default function Profile() {
                 />
               </label>
               <label className="field">
-                <span className="field-label">Confirm new password</span>
+                <span className="field-label">Confirmer le nouveau mot de passe</span>
                 <input
                   className="input"
                   type="password"
@@ -202,35 +202,35 @@ export default function Profile() {
                 />
               </label>
               <button className="btn btn-secondary" disabled={busy === 'password'}>
-                {busy === 'password' ? 'Updating…' : 'Update password'}
+                {busy === 'password' ? 'Mise à jour…' : 'Mettre à jour le mot de passe'}
               </button>
             </form>
           </Card>
 
           <Card>
-            <CardHeader title="Search engine" subtitle="Your own search API key." />
+            <CardHeader title="Moteur de recherche" subtitle="Votre propre clé API de recherche." />
             {isDesktop ? (
               <form className="stack gap-16" onSubmit={savePlacesKey}>
                 <label className="field">
-                  <span className="field-label">Search API key</span>
+                  <span className="field-label">Clé API de recherche</span>
                   <input
                     className="input"
                     type="password"
                     autoComplete="off"
                     spellCheck={false}
-                    placeholder={places.saved ? '•••••••• saved' : 'AIza…'}
+                    placeholder={places.saved ? '•••••••• enregistrée' : 'AIza…'}
                     value={places.draft}
                     onChange={(e) => setPlaces({ ...places, draft: e.target.value })}
                   />
                   <span className="small muted">
                     {places.saved
-                      ? 'A key is saved on this computer. Paste a new one to replace it.'
-                      : 'Without a key, the app uses the shared live search.'}
+                      ? 'Une clé est enregistrée sur cet ordinateur. Collez une nouvelle clé pour la remplacer.'
+                      : 'Sans clé, l’application utilise la recherche partagée.'}
                   </span>
                 </label>
                 <div className="row gap-8">
                   <button className="btn btn-primary" disabled={busy === 'places' || !places.draft.trim()}>
-                    {busy === 'places' ? 'Saving…' : 'Save key'}
+                    {busy === 'places' ? 'Enregistrement…' : 'Enregistrer la clé'}
                   </button>
                   <button
                     type="button"
@@ -238,34 +238,34 @@ export default function Profile() {
                     onClick={removePlacesKey}
                     disabled={busy === 'places' || !places.saved}
                   >
-                    Remove
+                    Supprimer
                   </button>
                 </div>
                 <span className="small muted">
-                  The key is encrypted with your OS account and stays on this computer.
+                  La clé est chiffrée avec votre compte système et reste sur cet ordinateur.
                 </span>
               </form>
             ) : (
-              <p className="small muted">Open the desktop app to add a search API key.</p>
+              <p className="small muted">Ouvrez l'application de bureau pour ajouter une clé API de recherche.</p>
             )}
           </Card>
 
           {/* Hidden while the app is up to date: only a real new version shows it. */}
           {update?.available ? (
             <Card className="update-card">
-              <CardHeader title="New version" subtitle={`You have v${update.current}.`} />
+              <CardHeader title="Nouvelle version" subtitle={`Vous avez la v${update.current}.`} />
               <button className="btn btn-update" onClick={runUpdate} disabled={updating}>
                 <span className="update-dot" aria-hidden="true" />
                 {updating
-                  ? 'Downloading update…'
-                  : `Update to v${update.latest}${formatUpdateDate(update.date) ? ` · ${formatUpdateDate(update.date)}` : ''}`}
+                  ? 'Téléchargement de la mise à jour…'
+                  : `Mettre à jour vers la v${update.latest}${formatUpdateDate(update.date) ? ` · ${formatUpdateDate(update.date)}` : ''}`}
               </button>
             </Card>
           ) : null}
 
           <Card>
-            <CardHeader title="Session" subtitle="Sign out of this browser." />
-            <button className="btn btn-ghost" onClick={logout}><Icon name="logout" size={16} /> Log out</button>
+            <CardHeader title="Session" subtitle="Déconnectez-vous de ce navigateur." />
+            <button className="btn btn-ghost" onClick={logout}><Icon name="logout" size={16} /> Se déconnecter</button>
           </Card>
         </div>
       </div>

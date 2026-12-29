@@ -6,19 +6,19 @@ import { Icon, Spinner } from '../components.jsx'
 import logo from '../logo.png'
 import { slickpayPlans } from '../lib/payments.js'
 
-export function PlanCards({ plans, currentPlan, onChoose, busyPlan, payment, cta = 'Choose' }) {
+export function PlanCards({ plans, currentPlan, onChoose, busyPlan, payment, cta = 'Choisir' }) {
   return (
     <div className="plan-grid">
       {plans.map((plan) => {
         const current = currentPlan === plan.id
         return (
           <article key={plan.id} className={`plan-card ${current ? 'current' : ''}`}>
-            {current ? <span className="plan-badge">Current plan</span> : null}
+            {current ? <span className="plan-badge">Plan actuel</span> : null}
             <h3>{plan.name}</h3>
             <p className="muted small">{plan.tagline}</p>
             <div className="plan-price">
               <strong>{numberFmt(slickpayPlans[plan.id] || 0)}</strong>
-              <span className="muted">DZD / month</span>
+              <span className="muted">DA / mois</span>
             </div>
             <ul className="plan-features">
               {plan.features.map((f) => (
@@ -30,12 +30,12 @@ export function PlanCards({ plans, currentPlan, onChoose, busyPlan, payment, cta
                 className={`btn ${current ? 'btn-ghost' : 'btn-primary'} btn-full`}
                 disabled={current || !!busyPlan || (payment ? !payment.configured : false)}
                 onClick={() => onChoose(plan.id)}
-                title={payment && !payment.configured ? 'Billing is pending configuration' : ''}
+                title={payment && !payment.configured ? 'Le paiement est en attente de configuration' : ''}
               >
-                {current ? 'Your plan' : busyPlan === plan.id ? 'Opening checkout…' : `${cta} ${plan.name}`}
+                {current ? 'Votre plan' : busyPlan === plan.id ? 'Ouverture du paiement…' : `${cta} ${plan.name}`}
               </button>
             ) : (
-              <Link className="btn btn-primary btn-full" to="/signup">Start with {plan.name}</Link>
+              <Link className="btn btn-primary btn-full" to="/signup">Commencer avec {plan.name}</Link>
             )}
           </article>
         )
@@ -54,32 +54,32 @@ export default function Pricing({ publicPage = false }) {
   }, [])
 
   if (error) return <div className="alert alert-error">{error}</div>
-  if (!meta) return <Spinner label="Loading plans…" />
+  if (!meta) return <Spinner label="Chargement des plans…" />
 
   return (
     <div className={publicPage ? 'public-page' : 'page'}>
       <header className="public-head">
         <Link to={publicPage ? '/' : '/app'} className="brand">
           <span className="brand-mark"><img src={logo} alt="AGENT FOX" /></span>
-          <span className="brand-text"><strong>AGENT FOX</strong><small>Find smarter. Grow faster.</small></span>
+          <span className="brand-text"><strong>AGENT FOX</strong><small>Cherchez mieux. Vendez plus vite.</small></span>
         </Link>
         <div className="row gap-8">
           {session?.user ? (
-            <Link className="btn btn-secondary btn-sm" to="/app">Back to dashboard</Link>
+            <Link className="btn btn-secondary btn-sm" to="/app">Retour au tableau de bord</Link>
           ) : (
             <>
-              <Link className="btn btn-ghost btn-sm" to="/login">Sign in</Link>
-              <Link className="btn btn-primary btn-sm" to="/signup">Create account</Link>
+              <Link className="btn btn-ghost btn-sm" to="/login">Se connecter</Link>
+              <Link className="btn btn-primary btn-sm" to="/signup">Créer un compte</Link>
             </>
           )}
         </div>
       </header>
 
       <section className="public-hero">
-        <span className="eyebrow">Pricing</span>
-        <h1>Plans that scale with your outbound motion</h1>
+        <span className="eyebrow">Tarifs</span>
+        <h1>Des plans qui suivent la croissance de votre prospection</h1>
         <p className="muted">
-          Every live lead costs 5 credits. New accounts start on the free Base plan with 10 credits (2 leads), no card required.
+          Chaque prospect réel coûte 5 crédits. Les nouveaux comptes commencent sur le plan de base gratuit avec 10 crédits (2 prospects), sans carte.
         </p>
       </section>
 
@@ -87,23 +87,24 @@ export default function Pricing({ publicPage = false }) {
 
       <div className="alert alert-info public-note">
         <div>
-          <strong>Payment by card with SlickPay.</strong>
+          <strong>Paiement par carte avec SlickPay.</strong>
           <p className="small">
-            Pay with your CIB or Edahabia card. The amount is charged in Algerian dinars (DZD).
+            Payez avec votre carte CIB ou Edahabia. Le montant est débité en dinars algériens (DA).
           </p>
         </div>
       </div>
 
       <section className="public-faq stack gap-12">
-        <h2>How credits work</h2>
+        <h2>Comment fonctionnent les crédits</h2>
         <p className="muted">
-          Each live business record returned by a search costs 5 credits. Records that were already stored are
-          re-used without an extra charge when they reappear. New accounts start with 10 credits, enough for 2 leads.
+          Chaque fiche d'entreprise réelle renvoyée par une recherche coûte 5 crédits. Les fiches déjà enregistrées
+          sont réutilisées sans frais quand elles réapparaissent. Les nouveaux comptes commencent avec 10 crédits,
+          soit 2 prospects.
         </p>
-        <h2>Where the data comes from</h2>
+        <h2>D'où viennent les données</h2>
         <p className="muted">
-          AGENT FOX returns real business records. Phone, email and website appear only when the business
-          publishes them. No record is invented.
+          AGENT FOX renvoie de vraies fiches d'entreprises. Le téléphone, l'email et le site apparaissent seulement
+          quand l'entreprise les publie. Aucune fiche n'est inventée.
         </p>
       </section>
     </div>

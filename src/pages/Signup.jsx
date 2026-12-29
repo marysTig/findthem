@@ -18,15 +18,15 @@ export default function Signup() {
     event.preventDefault()
     setError('')
     if (!form.country) {
-      setError('Select your country.')
+      setError('Choisissez votre pays.')
       return
     }
     if (form.password.length < 8) {
-      setError('Password must be at least 8 characters long.')
+      setError('Le mot de passe doit contenir au moins 8 caractères.')
       return
     }
     if (form.password !== form.confirm) {
-      setError('Passwords do not match.')
+      setError('Les mots de passe ne correspondent pas.')
       return
     }
     setBusy(true)
@@ -48,32 +48,32 @@ export default function Signup() {
 
   return (
     <AuthShell
-      title="Create your account"
-      subtitle="Free Base plan with 10 credits. No card required."
-      footer={<p className="small muted">Already have an account? <Link to="/login">Sign in</Link></p>}
+      title="Créez votre compte"
+      subtitle="Plan de base gratuit avec 10 crédits. Aucune carte requise."
+      footer={<p className="small muted">Vous avez déjà un compte ? <Link to="/login">Se connecter</Link></p>}
     >
       <form className="stack gap-16" onSubmit={submit} noValidate>
         {error ? <div className="alert alert-error"><Icon name="alert" size={16} /> {error}</div> : null}
 
         <label className="field">
-          <span className="field-label">Full name</span>
+          <span className="field-label">Nom complet</span>
           <input className="input" required value={form.fullName} onChange={update('fullName')} placeholder="Amine Bensalem" />
         </label>
 
         <label className="field">
-          <span className="field-label">Work email</span>
-          <input className="input" type="email" autoComplete="email" required value={form.email} onChange={update('email')} placeholder="you@company.com" />
+          <span className="field-label">Email professionnel</span>
+          <input className="input" type="email" autoComplete="email" required value={form.email} onChange={update('email')} placeholder="vous@entreprise.com" />
         </label>
 
         <div className="grid-2">
           <label className="field">
-            <span className="field-label">Company <span className="muted">(optional)</span></span>
-            <input className="input" value={form.company} onChange={update('company')} placeholder="Acme Ltd" />
+            <span className="field-label">Entreprise <span className="muted">(facultatif)</span></span>
+            <input className="input" value={form.company} onChange={update('company')} placeholder="Ma Société SARL" />
           </label>
           <label className="field">
-            <span className="field-label">Country</span>
+            <span className="field-label">Pays</span>
             <select className="input" required value={form.country} onChange={update('country')}>
-              <option value="">Select your country</option>
+              <option value="">Choisissez votre pays</option>
               {WORLD_COUNTRIES.map((name) => (
                 <option key={name} value={name}>{name}</option>
               ))}
@@ -82,24 +82,24 @@ export default function Signup() {
         </div>
 
         <p className="small muted">
-          Payment method depends on your country: bank transfer (RIB) in Algeria, card or PayPal elsewhere.
+          Le moyen de paiement dépend de votre pays : en Algérie, paiement par carte CIB ou Edahabia avec SlickPay.
         </p>
 
         <label className="field">
-          <span className="field-label">Password</span>
-          <input className="input" type="password" autoComplete="new-password" required value={form.password} onChange={update('password')} placeholder="At least 8 characters" />
+          <span className="field-label">Mot de passe</span>
+          <input className="input" type="password" autoComplete="new-password" required value={form.password} onChange={update('password')} placeholder="Au moins 8 caractères" />
         </label>
 
         <label className="field">
-          <span className="field-label">Confirm password</span>
-          <input className="input" type="password" autoComplete="new-password" required value={form.confirm} onChange={update('confirm')} placeholder="Repeat your password" />
+          <span className="field-label">Confirmer le mot de passe</span>
+          <input className="input" type="password" autoComplete="new-password" required value={form.confirm} onChange={update('confirm')} placeholder="Répétez votre mot de passe" />
         </label>
 
         <button className="btn btn-primary btn-full" disabled={busy}>
-          {busy ? 'Creating account…' : 'Create account'}
+          {busy ? 'Création du compte…' : 'Créer un compte'}
         </button>
         <p className="small muted">
-          By creating an account you agree to use business data only from sources that permit the intended use.
+          En créant un compte, vous acceptez d'utiliser les données d'entreprises uniquement depuis des sources qui autorisent l'usage prévu.
         </p>
       </form>
     </AuthShell>

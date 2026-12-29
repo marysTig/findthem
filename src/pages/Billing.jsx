@@ -36,11 +36,11 @@ export default function Billing() {
     verifySlickPayPayment({ invoiceId })
       .then((res) => {
         if (res?.paid) {
-          toast.push(`Payment received. Your ${res.plan} plan is active.`, 'success')
+          toast.push(`Paiement reçu. Votre plan ${res.plan} est actif.`, 'success')
           refresh().catch(() => {})
           load()
         } else {
-          toast.push('Payment not confirmed yet. If you paid, reload this page in a moment.', 'error')
+          toast.push('Paiement pas encore confirmé. Si vous avez payé, rechargez cette page dans un instant.', 'error')
           load()
         }
       })
@@ -60,7 +60,7 @@ export default function Billing() {
   }
 
   if (error) return <div className="alert alert-error">{error}</div>
-  if (!data) return <Spinner label="Loading your plan…" />
+  if (!data) return <Spinner label="Chargement de votre plan…" />
 
   const { plan, plans, credits, ledger, subscription } = data
   const paidPlans = plans.filter((p) => p.id !== 'basic')
@@ -69,42 +69,42 @@ export default function Billing() {
     <div className="page stack gap-20">
       <header className="page-head">
         <div>
-          <span className="eyebrow">Account</span>
-          <h1>Plan &amp; billing</h1>
-          <p className="muted">Track credits, review usage and change your subscription.</p>
+          <span className="eyebrow">Compte</span>
+          <h1>Plan et facturation</h1>
+          <p className="muted">Suivez vos crédits, consultez l'utilisation et changez d'abonnement.</p>
         </div>
       </header>
 
       {verifying ? (
         <div className="alert alert-info">
           <div>
-            <strong>Checking your payment…</strong>
-            <p className="small">We ask SlickPay to confirm the invoice. This takes a few seconds.</p>
+            <strong>Vérification de votre paiement…</strong>
+            <p className="small">Nous demandons à SlickPay de confirmer la facture. Cela prend quelques secondes.</p>
           </div>
         </div>
       ) : null}
 
       <div className="grid-2">
         <Card>
-          <CardHeader title="Your plan" subtitle="Credits are consumed by live discovery runs only." />
+          <CardHeader title="Votre plan" subtitle="Les crédits sont consommés uniquement par les recherches réelles." />
           <div className="plan-summary">
             <div className="row between">
               <div>
                 <strong className="plan-name">{plan.name}</strong>
                 <p className="small muted">
                   {plan.id === 'basic'
-                    ? `Free base plan · ${numberFmt(plan.credits)} credits included`
-                    : `${numberFmt(slickpayPlans[plan.id] || 0)} DZD / month · ${numberFmt(plan.credits)} credits included`}
+                    ? `Plan de base gratuit · ${numberFmt(plan.credits)} crédits inclus`
+                    : `${numberFmt(slickpayPlans[plan.id] || 0)} DA / mois · ${numberFmt(plan.credits)} crédits inclus`}
                 </p>
               </div>
               <span className={`pill ${plan.status === 'active' ? 'pill-green' : 'pill-amber'}`}>
-                {plan.status === 'active' ? 'Active' : 'Trial'}
+                {plan.status === 'active' ? 'Actif' : 'Essai'}
               </span>
             </div>
             <div className="stat-inline">
-              <div><span className="muted small">Remaining credits</span><strong>{numberFmt(credits.remaining)}</strong></div>
-              <div><span className="muted small">Included</span><strong>{numberFmt(credits.included)}</strong></div>
-              <div><span className="muted small">{plan.id === 'basic' ? 'Plan expires' : plan.status === 'active' ? 'Period ends' : 'Trial ends'}</span><strong>{plan.id === 'basic' ? 'Never' : subscription?.current_period_end ? fmtDate(subscription.current_period_end) : '—'}</strong></div>
+              <div><span className="muted small">Crédits restants</span><strong>{numberFmt(credits.remaining)}</strong></div>
+              <div><span className="muted small">Inclus</span><strong>{numberFmt(credits.included)}</strong></div>
+              <div><span className="muted small">{plan.id === 'basic' ? 'Expiration du plan' : plan.status === 'active' ? 'Fin de la période' : 'Fin de l’essai'}</span><strong>{plan.id === 'basic' ? 'Jamais' : subscription?.current_period_end ? fmtDate(subscription.current_period_end) : '—'}</strong></div>
             </div>
             <div className="progress">
               <span style={{ width: `${Math.min(100, Math.max(0, (credits.remaining / Math.max(credits.included, 1)) * 100))}%` }} />
@@ -113,13 +113,13 @@ export default function Billing() {
         </Card>
 
         <Card>
-          <CardHeader title="Payment method" subtitle="Card payment with SlickPay." />
+          <CardHeader title="Moyen de paiement" subtitle="Paiement par carte avec SlickPay." />
           <div className="alert alert-success">
             <div>
-              <strong>Pay with your CIB or Edahabia card</strong>
+              <strong>Payez avec votre carte CIB ou Edahabia</strong>
               <p className="small">
-                SlickPay handles the payment on its secure page. The amount is charged in Algerian dinars
-                (DZD). Your plan starts as soon as SlickPay confirms the payment.
+                SlickPay traite le paiement sur sa page sécurisée. Le montant est débité en dinars algériens
+                (DA). Votre plan démarre dès que SlickPay confirme le paiement.
               </p>
             </div>
           </div>
@@ -127,7 +127,7 @@ export default function Billing() {
             {paidPlans.map((p) => (
               <div key={p.id}>
                 <dt>{p.name}</dt>
-                <dd>{numberFmt(slickpayPlans[p.id] || 0)} DZD / month</dd>
+                <dd>{numberFmt(slickpayPlans[p.id] || 0)} DA / mois</dd>
               </div>
             ))}
           </dl>
@@ -135,25 +135,25 @@ export default function Billing() {
       </div>
 
       <Card>
-        <CardHeader title="Change plan" subtitle="You are sent to the SlickPay payment page. The plan starts after SlickPay confirms the payment." />
+        <CardHeader title="Changer de plan" subtitle="Vous êtes envoyé vers la page de paiement SlickPay. Le plan démarre après la confirmation du paiement par SlickPay." />
         <PlanCards
           plans={paidPlans}
           currentPlan={plan.id}
           onChoose={choose}
           busyPlan={busyPlan}
           payment={data.payment}
-          cta="Pay for"
+          cta="Payer"
         />
         <p className="small muted mt-12">
-          <Icon name="shield" size={14} /> No payment is simulated. Your plan changes only after SlickPay confirms the payment.
+          <Icon name="shield" size={14} /> Aucun paiement n'est simulé. Votre plan change seulement après la confirmation du paiement par SlickPay.
         </p>
       </Card>
 
       <Card>
-        <CardHeader title="Credit usage" subtitle="Most recent ledger entries." />
+        <CardHeader title="Utilisation des crédits" subtitle="Entrées les plus récentes du registre." />
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Reason</th><th className="num">Credits</th><th>Date</th></tr></thead>
+            <thead><tr><th>Motif</th><th className="num">Crédits</th><th>Date</th></tr></thead>
             <tbody>
               {ledger.map((row) => (
                 <tr key={row.id}>
@@ -162,12 +162,12 @@ export default function Billing() {
                   <td className="muted">{fmtDate(row.createdAt)}</td>
                 </tr>
               ))}
-              {!ledger.length ? <tr><td colSpan={3} className="muted">No usage recorded yet.</td></tr> : null}
+              {!ledger.length ? <tr><td colSpan={3} className="muted">Aucune utilisation enregistrée.</td></tr> : null}
             </tbody>
           </table>
         </div>
         <p className="small muted mt-12">
-          <Icon name="shield" size={14} /> Credits do not expire on the Base plan. Each live lead costs 5 credits.
+          <Icon name="shield" size={14} /> Les crédits n'expirent pas sur le plan de base. Chaque prospect réel coûte 5 crédits.
         </p>
       </Card>
     </div>

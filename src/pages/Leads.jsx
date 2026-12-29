@@ -7,11 +7,11 @@ import {
 } from '../components.jsx'
 
 const STATUSES = [
-  { key: '', label: 'All leads' },
-  { key: 'new', label: 'New' },
-  { key: 'contacted', label: 'Contacted' },
-  { key: 'interested', label: 'Interested' },
-  { key: 'converted', label: 'Converted' },
+  { key: '', label: 'Tous les prospects' },
+  { key: 'new', label: 'Nouveaux' },
+  { key: 'contacted', label: 'Contactés' },
+  { key: 'interested', label: 'Intéressés' },
+  { key: 'converted', label: 'Convertis' },
 ]
 
 export default function Leads() {
@@ -98,7 +98,7 @@ export default function Leads() {
   const updateStatus = async (savedId, value) => {
     try {
       await api(`/api/saved/${savedId}`, { method: 'PATCH', body: { status: value } })
-      toast.push('Status updated', 'success')
+      toast.push('Statut mis à jour', 'success')
       load()
     } catch (err) {
       toast.push(err.message, 'error')
@@ -110,7 +110,7 @@ export default function Leads() {
     setBusy('delete')
     try {
       const res = await api('/api/saved/bulk-delete', { method: 'POST', body: { ids: [...selection] } })
-      toast.push(`${res.removed} lead(s) removed from your workspace`, 'success')
+      toast.push(`${res.removed} prospect(s) retiré(s) de votre espace de travail`, 'success')
       setSelection(new Set())
       load()
     } catch (err) {
@@ -126,7 +126,7 @@ export default function Leads() {
       await api('/api/lists', { method: 'POST', body: { name: listName } })
       setListName('')
       setListModal(false)
-      toast.push('List created', 'success')
+      toast.push('Liste créée', 'success')
       load()
     } catch (err) {
       toast.push(err.message, 'error')
@@ -136,7 +136,7 @@ export default function Leads() {
   const deleteList = async (id) => {
     try {
       await api(`/api/lists/${id}`, { method: 'DELETE' })
-      toast.push('List deleted', 'success')
+      toast.push('Liste supprimée', 'success')
       if (listId === id) changeList(0)
       else load()
     } catch (err) {
@@ -148,7 +148,7 @@ export default function Leads() {
     if (!selection.size) return
     try {
       const res = await api(`/api/lists/${targetListId}/items`, { method: 'POST', body: { savedIds: [...selection] } })
-      toast.push(`${res.added} lead(s) added to the list`, 'success')
+      toast.push(`${res.added} prospect(s) ajouté(s) à la liste`, 'success')
       load()
     } catch (err) {
       toast.push(err.message, 'error')
@@ -165,7 +165,7 @@ export default function Leads() {
         listId: listId || undefined,
         savedIds: selection.size ? [...selection] : undefined,
       })
-      toast.push(`Exported ${res.count} lead(s)${res.skipped ? ` — ${res.skipped} record(s) skipped` : ''}`, 'success')
+      toast.push(`${res.count} prospect(s) exporté(s)${res.skipped ? ` — ${res.skipped} fiche(s) ignorée(s)` : ''}`, 'success')
     } catch (err) {
       toast.push(err.message, 'error')
     } finally {
@@ -177,12 +177,12 @@ export default function Leads() {
     <div className="page stack gap-20">
       <header className="page-head">
         <div>
-          <span className="eyebrow">Workspace</span>
-          <h1>Lead management</h1>
-          <p className="muted">Every prospect you saved, with statuses, private notes and custom lists.</p>
+          <span className="eyebrow">Espace de travail</span>
+          <h1>Gestion des prospects</h1>
+          <p className="muted">Tous les prospects que vous avez enregistrés, avec statuts, notes privées et listes personnalisées.</p>
         </div>
         <div className="row gap-8">
-          <Link to="/app/search" className="btn btn-primary"><Icon name="search" size={16} /> Find new leads</Link>
+          <Link to="/app/search" className="btn btn-primary"><Icon name="search" size={16} /> Trouver de nouveaux prospects</Link>
         </div>
       </header>
 
@@ -204,25 +204,25 @@ export default function Leads() {
       <div className="grid-leads">
         <Card className="lists-card">
           <CardHeader
-            title="Lead lists"
+            title="Listes de prospects"
             actions={
               <button
                 className="btn btn-ghost btn-sm"
                 onClick={() => setListModal(true)}
                 disabled={limits.lists === false}
-                title={limits.lists === false ? 'Saved lists are part of Growth' : ''}
+                title={limits.lists === false ? 'Les listes enregistrées font partie du plan Growth' : ''}
               >
-                <Icon name="plus" size={15} /> New
+                <Icon name="plus" size={15} /> Nouvelle
               </button>
             }
           />
           {limits.lists === false ? (
             <div className="alert alert-warn slim">
-              <Icon name="alert" size={15} /> Lists are part of Growth. <Link className="link" to="/app/billing">Compare plans</Link>
+              <Icon name="alert" size={15} /> Les listes font partie du plan Growth. <Link className="link" to="/app/billing">Comparer les plans</Link>
             </div>
           ) : null}
           <button className={`list-item ${!listId ? 'active' : ''}`} onClick={() => changeList(0)}>
-            <Icon name="leads" size={16} /> All saved leads
+            <Icon name="leads" size={16} /> Tous les prospects enregistrés
           </button>
           {lists.map((l) => (
             <div key={l.id} className={`list-item ${listId === l.id ? 'active' : ''}`}>
@@ -230,18 +230,18 @@ export default function Leads() {
                 <Icon name="list" size={16} /> <span>{l.name}</span>
                 <span className="muted small">{l.itemCount}</span>
               </button>
-              <button className="icon-btn small" aria-label={`Delete ${l.name}`} onClick={() => deleteList(l.id)}>
+              <button className="icon-btn small" aria-label={`Supprimer ${l.name}`} onClick={() => deleteList(l.id)}>
                 <Icon name="trash" size={14} />
               </button>
             </div>
           ))}
-          {!lists.length && limits.lists !== false ? <p className="small muted">No lists yet. Create one to group leads by campaign.</p> : null}
+          {!lists.length && limits.lists !== false ? <p className="small muted">Aucune liste. Créez-en une pour regrouper les prospects par campagne.</p> : null}
         </Card>
 
         <Card>
           <CardHeader
-            title={listId ? lists.find((l) => l.id === listId)?.name || 'List' : 'Saved leads'}
-            subtitle={`${numberFmt(data?.total || 0)} lead(s) in this view`}
+            title={listId ? lists.find((l) => l.id === listId)?.name || 'Liste' : 'Prospects enregistrés'}
+            subtitle={`${numberFmt(data?.total || 0)} prospect(s) dans cette vue`}
             actions={
               <>
                 <select className="input input-sm" value={format} onChange={(e) => setFormat(e.target.value)}>
@@ -249,10 +249,10 @@ export default function Leads() {
                   <option value="xlsx" disabled={limits.xlsx === false}>Excel</option>
                 </select>
                 <button className="btn btn-secondary btn-sm" onClick={exportSelection} disabled={busy === 'export'}>
-                  <Icon name="download" size={15} /> {selection.size ? `Export ${selection.size}` : 'Export'}
+                  <Icon name="download" size={15} /> {selection.size ? `Exporter ${selection.size}` : 'Exporter'}
                 </button>
                 <button className="btn btn-danger btn-sm" onClick={removeSelected} disabled={!selection.size || busy === 'delete'}>
-                  <Icon name="trash" size={15} /> Remove
+                  <Icon name="trash" size={15} /> Retirer
                 </button>
               </>
             }
@@ -261,46 +261,46 @@ export default function Leads() {
           <div className="result-filters">
             <input
               className="input input-sm grow"
-              placeholder="Search saved leads…"
+              placeholder="Rechercher dans les prospects enregistrés…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); load({ query, page: 1 }) } }}
             />
-            <button className="btn btn-ghost btn-sm" onClick={() => { setPage(1); load({ query, page: 1 }) }}>Search</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => { setPage(1); load({ query, page: 1 }) }}>Rechercher</button>
             {limits.lists !== false && lists.length ? (
               <select
                 className="input input-sm"
                 value=""
                 onChange={(e) => { if (e.target.value) addToList(Number(e.target.value)) }}
                 disabled={!selection.size}
-                title={!selection.size ? 'Select leads first' : 'Add selection to a list'}
+                title={!selection.size ? 'Sélectionnez d’abord des prospects' : 'Ajouter la sélection à une liste'}
               >
-                <option value="">Add selection to…</option>
+                <option value="">Ajouter la sélection à…</option>
                 {lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
             ) : null}
           </div>
 
-          {loading ? <Spinner label="Loading saved leads…" /> : rows.length === 0 ? (
+          {loading ? <Spinner label="Chargement des prospects enregistrés…" /> : rows.length === 0 ? (
             <EmptyState
               icon="leads"
-              title="No saved leads here"
-              body="Save leads from a search to build your pipeline."
-              action={<Link to="/app/search" className="btn btn-primary btn-sm">Find new leads</Link>}
+              title="Aucun prospect enregistré ici"
+              body="Enregistrez des prospects depuis une recherche pour construire votre pipeline."
+              action={<Link to="/app/search" className="btn btn-primary btn-sm">Trouver de nouveaux prospects</Link>}
             />
           ) : (
             <div className="table-wrap">
               <table className="table table-leads">
                 <thead>
                   <tr>
-                    <th className="check"><input type="checkbox" checked={allOnPage} onChange={toggleAll} aria-label="Select all" /></th>
-                    <th>Business</th>
-                    <th>Category</th>
-                    <th>Location</th>
+                    <th className="check"><input type="checkbox" checked={allOnPage} onChange={toggleAll} aria-label="Tout sélectionner" /></th>
+                    <th>Entreprise</th>
+                    <th>Catégorie</th>
+                    <th>Lieu</th>
                     <th>Contact</th>
                     <th>Score</th>
-                    <th>Status</th>
-                    <th>Saved</th>
+                    <th>Statut</th>
+                    <th>Enregistré le</th>
                     <th />
                   </tr>
                 </thead>
@@ -312,7 +312,7 @@ export default function Leads() {
                           type="checkbox"
                           checked={selection.has(row.savedId)}
                           onChange={() => toggleRow(row.savedId)}
-                          aria-label={`Select ${row.lead.name}`}
+                          aria-label={`Sélectionner ${row.lead.name}`}
                         />
                       </td>
                       <td>
@@ -323,8 +323,8 @@ export default function Leads() {
                       <td className="muted">{row.lead.categoryLabel}</td>
                       <td className="muted">{[row.lead.city, row.lead.country].filter(Boolean).join(', ') || '—'}</td>
                       <td className="small">
-                        <div>{row.lead.phone || <span className="muted">No phone</span>}</div>
-                        <div className="muted">{row.lead.email || 'No email'}</div>
+                        <div>{row.lead.phone || <span className="muted">Sans téléphone</span>}</div>
+                        <div className="muted">{row.lead.email || 'Sans email'}</div>
                       </td>
                       <td><ScorePill score={row.lead.qualityScore} showBand={false} /></td>
                       <td>
@@ -335,18 +335,18 @@ export default function Leads() {
                             className="input input-sm"
                             value={row.status}
                             onChange={(e) => updateStatus(row.savedId, e.target.value)}
-                            aria-label="Lead status"
+                            aria-label="Statut du prospect"
                           >
-                            <option value="new">New</option>
-                            <option value="contacted">Contacted</option>
-                            <option value="interested">Interested</option>
-                            <option value="converted">Converted</option>
+                            <option value="new">Nouveau</option>
+                            <option value="contacted">Contacté</option>
+                            <option value="interested">Intéressé</option>
+                            <option value="converted">Converti</option>
                           </select>
                         )}
                       </td>
                       <td className="muted">{fmtDate(row.savedAt)}</td>
                       <td className="right">
-                        <button className="icon-btn small" onClick={() => setDetailId(row.lead.id)} aria-label="Open lead">
+                        <button className="icon-btn small" onClick={() => setDetailId(row.lead.id)} aria-label="Ouvrir le prospect">
                           <Icon name="chevron" size={16} />
                         </button>
                       </td>
@@ -359,8 +359,8 @@ export default function Leads() {
 
           {limits.crm === false ? (
             <div className="alert alert-warn slim">
-              <Icon name="alert" size={15} /> Updating statuses and adding private notes is part of Pro.{' '}
-              <Link className="link" to="/app/billing">Compare plans</Link>
+              <Icon name="alert" size={15} /> Mettre à jour les statuts et ajouter des notes privées fait partie du plan Pro.{' '}
+              <Link className="link" to="/app/billing">Comparer les plans</Link>
             </div>
           ) : null}
 
@@ -376,21 +376,21 @@ export default function Leads() {
       <Modal
         open={listModal}
         onClose={() => setListModal(false)}
-        title="New lead list"
+        title="Nouvelle liste de prospects"
         footer={
           <>
-            <button className="btn btn-ghost" onClick={() => setListModal(false)}>Cancel</button>
-            <button className="btn btn-primary" onClick={createList} disabled={!listName.trim()}>Create list</button>
+            <button className="btn btn-ghost" onClick={() => setListModal(false)}>Annuler</button>
+            <button className="btn btn-primary" onClick={createList} disabled={!listName.trim()}>Créer la liste</button>
           </>
         }
       >
         <label className="field">
-          <span className="field-label">List name</span>
+          <span className="field-label">Nom de la liste</span>
           <input
             className="input"
             value={listName}
             onChange={(e) => setListName(e.target.value)}
-            placeholder="e.g. Q1 restaurants — Berlin"
+            placeholder="ex. Restaurants T1 — Alger"
             autoFocus
           />
         </label>

@@ -28,22 +28,22 @@ import MarcheDzPage from './pages/MarcheDz.jsx'
 import LandingPage from './pages/Landing.jsx'
 
 const NAV = [
-  { to: '/app', icon: 'dashboard', label: 'Dashboard', end: true },
+  { to: '/app', icon: 'dashboard', label: 'Tableau de bord', end: true },
   {
-    type: 'group', icon: 'search', label: 'Find my leads',
+    type: 'group', icon: 'search', label: 'Trouver mes prospects',
     children: [
-      { to: '/app/search', label: 'Find leads' },
-      { to: '/app/leads', label: 'My leads' },
-      { to: '/app/exports', label: 'Export my list' },
+      { to: '/app/search', label: 'Trouver des prospects' },
+      { to: '/app/leads', label: 'Mes prospects' },
+      { to: '/app/exports', label: 'Exporter ma liste' },
     ],
   },
   {
-    type: 'group', icon: 'spark', label: 'Affiliate marketing', open: true,
+    type: 'group', icon: 'spark', label: 'Marketing d’affiliation', open: true,
     children: [
       { to: '/app/affiliate', label: 'Catalogue produits' },
       { to: '/app/affiliate/cart', label: 'Panier' },
       { to: '/app/affiliate/orders', label: 'Mes commandes' },
-      { to: '/app/affiliate/formation', label: 'Formation affiliate' },
+      { to: '/app/affiliate/formation', label: 'Formation affiliation' },
     ],
   },
   {
@@ -52,20 +52,20 @@ const NAV = [
       { to: '/app/marche-dz', label: 'Marché algérien' },
     ],
   },
-  { to: '/app/billing', icon: 'billing', label: 'Billing' },
-  { to: '/app/profile', icon: 'profile', label: 'Profile' },
+  { to: '/app/billing', icon: 'billing', label: 'Abonnement' },
+  { to: '/app/profile', icon: 'profile', label: 'Profil' },
 ]
 
 const ADMIN_NAV = [
   {
     type: 'group', icon: 'shield', label: 'Admin', open: true,
     children: [
-      { to: '/app/admin', label: 'Leads' },
-      { to: '/app/admin?section=affiliate', label: 'Affiliate marketing' },
+      { to: '/app/admin', label: 'Prospects' },
+      { to: '/app/admin?section=affiliate', label: 'Marketing d’affiliation' },
       { to: '/app/admin?section=gros', label: 'Marché du gros' },
     ],
   },
-  { to: '/app/profile', icon: 'profile', label: 'Profile' },
+  { to: '/app/profile', icon: 'profile', label: 'Profil' },
 ]
 const COUNTRY_KEY = 'agentfox.country'
 
@@ -76,7 +76,7 @@ function Brand({ compact = false }) {
       {!compact ? (
         <span className="brand-text">
           <strong>AGENT FOX</strong>
-          <small>Find smarter. Grow faster.</small>
+          <small>Cherchez mieux. Vendez plus vite.</small>
         </span>
       ) : null}
     </Link>
@@ -99,8 +99,8 @@ function GlobalSearch() {
       <input
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        placeholder="Search for businesses, industries…"
-        aria-label="Search for businesses"
+        placeholder="Rechercher une entreprise, un secteur…"
+        aria-label="Rechercher des entreprises"
       />
     </form>
   )
@@ -138,8 +138,8 @@ function CountrySelect() {
   return (
     <label className="country-pill">
       <Icon name="globe" size={15} />
-      <select value={value} onChange={change} aria-label="Preferred country">
-        <option value="">All countries</option>
+      <select value={value} onChange={change} aria-label="Pays préféré">
+        <option value="">Tous les pays</option>
         {countries.map((country) => (
           <option key={country.name} value={country.name}>{country.name}</option>
         ))}
@@ -186,9 +186,9 @@ function AppLayout() {
   const bottomNav = user?.isAdmin
     ? [
         { to: '/app/admin', icon: 'shield', label: 'Admin', end: true },
-        { to: '/app/admin?section=affiliate', icon: 'spark', label: 'Affiliate' },
+        { to: '/app/admin?section=affiliate', icon: 'spark', label: 'Affiliation' },
         { to: '/app/admin?section=gros', icon: 'building', label: 'Gros' },
-        { to: '/app/profile', icon: 'profile', label: 'Profile' },
+        { to: '/app/profile', icon: 'profile', label: 'Profil' },
       ]
     : [
         { to: '/app', icon: 'dashboard', label: 'Accueil', end: true },
@@ -202,13 +202,13 @@ function AppLayout() {
       <aside className={`sidebar ${navOpen ? 'open' : ''}`}>
         <div className="sidebar-top">
           <Brand />
-          <button className="icon-btn sidebar-close" onClick={() => setNavOpen(false)} aria-label="Close navigation">
+          <button className="icon-btn sidebar-close" onClick={() => setNavOpen(false)} aria-label="Fermer la navigation">
             <Icon name="close" />
           </button>
         </div>
 
         <nav className="nav">
-          <span className="nav-label">{user?.isAdmin ? 'Admin' : 'Workspace'}</span>
+          <span className="nav-label">{user?.isAdmin ? 'Admin' : 'Espace de travail'}</span>
           {nav.map((item) => {
             if (item.type === 'group') {
               // Query links (Admin > section) must match exactly, and plain links only
@@ -259,23 +259,23 @@ function AppLayout() {
 
 {!user?.isAdmin ? (
           <div className="sidebar-card">
-            <span className="eyebrow light">Current plan</span>
+            <span className="eyebrow light">Plan actuel</span>
             <strong>{plan?.name || 'Base'}</strong>
-            <p className="small">{user?.creditsRemaining ?? 0} lead credits left</p>
-            <Link className="btn btn-light btn-sm" to="/app/billing">Manage plan</Link>
+            <p className="small">{user?.creditsRemaining ?? 0} crédits de prospects restants</p>
+            <Link className="btn btn-light btn-sm" to="/app/billing">Gérer mon plan</Link>
           </div>
         ) : null}
 
         {update?.available ? (
           <div className="sidebar-card update-card">
-            <span className="eyebrow light">Update available</span>
+            <span className="eyebrow light">Mise à jour disponible</span>
             <strong>v{update.latest}</strong>
-            <p className="small">You have v{update.current}.</p>
+            <p className="small">Vous avez la v{update.current}.</p>
             <button className="btn btn-update btn-sm" onClick={startUpdate} disabled={updating !== null}>
               <span className="update-dot" aria-hidden="true" />
               {updating === null
-                ? `Update to v${update.latest}${formatUpdateDate(update.date) ? ` · ${formatUpdateDate(update.date)}` : ''}`
-                : `Updating… ${updating}%`}
+                ? `Mettre à jour vers la v${update.latest}${formatUpdateDate(update.date) ? ` · ${formatUpdateDate(update.date)}` : ''}`
+                : `Mise à jour… ${updating}%`}
             </button>
           </div>
         ) : null}
@@ -290,7 +290,7 @@ function AppLayout() {
           </div>
           <button className="nav-item logout" onClick={logout}>
             <Icon name="logout" size={18} />
-            <span>Log out</span>
+            <span>Se déconnecter</span>
           </button>
           <p className="sidebar-version">AGENT FOX AI v{appVersion}</p>
         </div>
@@ -300,7 +300,7 @@ function AppLayout() {
 
       <div className="main">
         <header className="topbar">
-          <button className="icon-btn menu-btn" onClick={() => setNavOpen(true)} aria-label="Open navigation">
+          <button className="icon-btn menu-btn" onClick={() => setNavOpen(true)} aria-label="Ouvrir la navigation">
             <Icon name="menu" />
           </button>
           <div className="topbar-brand"><Brand compact /></div>
@@ -308,9 +308,9 @@ function AppLayout() {
           <div className="topbar-spacer" />
           <CountrySelect />
           <span className="pill pill-blue credit-pill">
-            <Icon name="spark" size={14} /> {user?.creditsRemaining ?? 0} credits
+            <Icon name="spark" size={14} /> {user?.creditsRemaining ?? 0} crédits
           </span>
-          <Link to="/app/profile" className="topbar-avatar" aria-label="Your profile">
+          <Link to="/app/profile" className="topbar-avatar" aria-label="Votre profil">
             <span>{(user?.fullName || 'A').slice(0, 1).toUpperCase()}</span>
             <i aria-hidden="true" />
           </Link>
@@ -320,7 +320,7 @@ function AppLayout() {
         </main>
       </div>
 
-      <nav className="bottom-nav" aria-label="Mobile navigation">
+      <nav className="bottom-nav" aria-label="Navigation mobile">
         {bottomNav.map((item) => {
           const href = location.pathname + location.search
           const active = item.to.includes('?')
@@ -345,7 +345,7 @@ function AppLayout() {
 function Protected() {
   const { session, loading } = useAuth()
   const location = useLocation()
-  if (loading) return <div className="boot"><Spinner label="Loading your workspace…" /></div>
+  if (loading) return <div className="boot"><Spinner label="Chargement de votre espace de travail…" /></div>
   if (!session?.user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
   return <AppLayout />
 }
@@ -360,14 +360,14 @@ function HomeEntry() {
 // asks to sign in or create an account first.
 function RootEntry() {
   const { session, loading } = useAuth()
-  if (loading) return <div className="boot"><Spinner label="Loading…" /></div>
+  if (loading) return <div className="boot"><Spinner label="Chargement…" /></div>
   if (!session?.user) return <LandingPage />
   return <Navigate to={session.user.isAdmin ? '/app/admin' : '/app'} replace />
 }
 
 function PublicOnly({ children }) {
   const { session, loading } = useAuth()
-  if (loading) return <div className="boot"><Spinner label="Loading…" /></div>
+  if (loading) return <div className="boot"><Spinner label="Chargement…" /></div>
   if (session?.user) return <Navigate to="/app" replace />
   return children
 }
@@ -433,7 +433,7 @@ export default function App() {
     if (error) throw new Error(error.message)
     // When email confirmation is enabled Supabase returns no session yet.
     if (!data.session) {
-      throw new Error('Account created. Confirm your email address, then sign in.')
+      throw new Error('Compte créé. Confirmez votre adresse email, puis connectez-vous.')
     }
     const me = await api('/api/auth/me')
     setSession(me)

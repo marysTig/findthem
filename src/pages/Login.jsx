@@ -29,7 +29,7 @@ export default function Login() {
       const message = String(err.message || '')
       setError(
         /invalid login credentials/i.test(message)
-          ? 'Email or password is incorrect. Use “Forgot password?” to reset it, or create an account if you have none.'
+          ? 'Email ou mot de passe incorrect. Utilisez « Mot de passe oublié ? » pour le réinitialiser, ou créez un compte si vous n’en avez pas.'
           : message,
       )
     } finally {
@@ -39,15 +39,15 @@ export default function Login() {
 
   return (
     <AuthShell
-      title="Welcome back"
-      subtitle="Sign in to your prospecting workspace."
-      footer={<p className="small muted">New to AGENT FOX? <Link to="/signup">Create an account</Link></p>}
+      title="Bon retour"
+      subtitle="Connectez-vous à votre espace de prospection."
+      footer={<p className="small muted">Nouveau sur AGENT FOX ? <Link to="/signup">Créer un compte</Link></p>}
     >
       <form className="stack gap-16" onSubmit={submit} noValidate>
         {error ? <div className="alert alert-error"><Icon name="alert" size={16} /> {error}</div> : null}
 
         <label className="field">
-          <span className="field-label">Work email</span>
+          <span className="field-label">Email professionnel</span>
           <input
             className="input"
             type="email"
@@ -56,12 +56,12 @@ export default function Login() {
             required
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
-            placeholder="you@company.com"
+            placeholder="vous@entreprise.com"
           />
         </label>
 
         <label className="field">
-          <span className="field-label">Password</span>
+          <span className="field-label">Mot de passe</span>
           <input
             className="input"
             type="password"
@@ -75,11 +75,11 @@ export default function Login() {
         </label>
 
         <div className="row between">
-          <Link className="small link" to="/forgot">Forgot password?</Link>
+          <Link className="small link" to="/forgot">Mot de passe oublié ?</Link>
         </div>
 
         <button className="btn btn-primary btn-full" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
+          {busy ? 'Connexion…' : 'Se connecter'}
         </button>
       </form>
     </AuthShell>

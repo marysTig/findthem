@@ -24,7 +24,7 @@ export default function Exports() {
     setBusy(true)
     try {
       const res = await downloadExport({ format, scope: 'saved' })
-      toast.push(`Exported ${res.count} lead(s)`, 'success')
+      toast.push(`${res.count} prospect(s) exporté(s)`, 'success')
       load()
     } catch (err) {
       toast.push(err.message, 'error')
@@ -37,42 +37,41 @@ export default function Exports() {
     <div className="page stack gap-20">
       <header className="page-head">
         <div>
-          <span className="eyebrow">Workspace</span>
+          <span className="eyebrow">Espace de travail</span>
           <h1>Exports</h1>
-          <p className="muted">Every file you generated, plus on-demand CSV and Excel exports.</p>
+          <p className="muted">Tous les fichiers que vous avez générés, plus les exports CSV et Excel à la demande.</p>
         </div>
       </header>
 
       <Card>
-        <CardHeader title="Export your saved leads" subtitle="Files are generated from your current saved leads." />
+        <CardHeader title="Exporter vos prospects enregistrés" subtitle="Les fichiers sont générés à partir de vos prospects enregistrés actuels." />
         <div className="row gap-8 wrap">
           <select className="input" value={format} onChange={(e) => setFormat(e.target.value)} style={{ maxWidth: 220 }}>
             <option value="csv">CSV (.csv)</option>
             <option value="xlsx" disabled={limits.xlsx === false}>Excel (.xlsx){limits.xlsx === false ? ' — Growth' : ''}</option>
           </select>
           <button className="btn btn-primary" onClick={exportAllSaved} disabled={busy}>
-            <Icon name="download" size={16} /> {busy ? 'Preparing…' : 'Export saved leads'}
+            <Icon name="download" size={16} /> {busy ? 'Préparation…' : 'Exporter les prospects enregistrés'}
           </button>
-          <Link to="/app/leads" className="btn btn-ghost">Choose specific leads</Link>
+          <Link to="/app/leads" className="btn btn-ghost">Choisir des prospects précis</Link>
         </div>
         <div className="alert alert-info slim mt-12">
           <Icon name="shield" size={16} />
           <span>
-            Records are exported only when the business data is live. No record is invented and every file names its source.
-            data.
+            Les fiches ne sont exportées que si les données sont réelles. Aucune fiche n'est inventée et chaque fichier indique sa source.
           </span>
         </div>
       </Card>
 
       <Card>
-        <CardHeader title="Export history" subtitle="Audit trail of generated files." />
-        {!data ? <Spinner label="Loading history…" /> : data.exports.length === 0 ? (
-          <EmptyState icon="export" title="No exports yet" body="Generate a CSV or Excel file to see it here." />
+        <CardHeader title="Historique des exports" subtitle="Journal des fichiers générés." />
+        {!data ? <Spinner label="Chargement de l’historique…" /> : data.exports.length === 0 ? (
+          <EmptyState icon="export" title="Aucun export pour l’instant" body="Générez un fichier CSV ou Excel pour le voir ici." />
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
-                <tr><th>File</th><th>Scope</th><th>Format</th><th className="num">Leads</th><th>Source</th><th>Created</th></tr>
+                <tr><th>Fichier</th><th>Portée</th><th>Format</th><th className="num">Prospects</th><th>Source</th><th>Créé le</th></tr>
               </thead>
               <tbody>
                 {data.exports.map((e) => (

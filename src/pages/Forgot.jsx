@@ -25,9 +25,9 @@ export default function Forgot() {
 
   return (
     <AuthShell
-      title="Reset your password"
-      subtitle="Enter the email on your account and we will prepare a reset link."
-      footer={<p className="small muted">Remembered it? <Link to="/login">Back to sign in</Link></p>}
+      title="Réinitialisez votre mot de passe"
+      subtitle="Entrez l'email de votre compte et nous préparerons un lien de réinitialisation."
+      footer={<p className="small muted">Vous vous en souvenez ? <Link to="/login">Retour à la connexion</Link></p>}
     >
       <form className="stack gap-16" onSubmit={submit} noValidate>
         {error ? <div className="alert alert-error"><Icon name="alert" size={16} /> {error}</div> : null}
@@ -38,11 +38,11 @@ export default function Forgot() {
             {result.delivery === 'pending_configuration' ? (
               <div className="alert alert-warn">
                 <div>
-                  <strong>Email delivery is pending configuration.</strong>
+                  <strong>L'envoi des emails est en attente de configuration.</strong>
                   <p className="small">{result.deliveryNote}</p>
                   {result.resetUrl ? (
                     <p className="small">
-                      Open your reset link: <Link className="link" to={result.resetUrl}>continue to reset password</Link>
+                      Ouvrez votre lien de réinitialisation : <Link className="link" to={result.resetUrl}>continuer la réinitialisation</Link>
                     </p>
                   ) : null}
                 </div>
@@ -52,18 +52,18 @@ export default function Forgot() {
         ) : (
           <>
             <label className="field">
-              <span className="field-label">Work email</span>
+              <span className="field-label">Email professionnel</span>
               <input
                 className="input"
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
+                placeholder="vous@entreprise.com"
               />
             </label>
             <button className="btn btn-primary btn-full" disabled={busy}>
-              {busy ? 'Preparing…' : 'Send reset link'}
+              {busy ? 'Préparation…' : 'Envoyer le lien de réinitialisation'}
             </button>
           </>
         )}
