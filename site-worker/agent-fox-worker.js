@@ -201,7 +201,7 @@ async function requireUser(request, env) {
 
 async function fetchLimited(startUrl, maxBytes) {
   let current = startUrl
-  for (let hop = 0; hop <= 2; hop += 1) {
+  for (let hop = 0; hop <= 1; hop += 1) {
     let parsed
     try { parsed = new URL(current) } catch { return null }
     if (!/^https?:$/.test(parsed.protocol) || isPrivateHost(parsed.hostname)) return null
@@ -253,7 +253,6 @@ async function discoverEmail(rawUrl) {
   const host = parsed.hostname
   const candidates = [parsed.href]
   try { candidates.push(new URL('/contact', parsed.origin).href) } catch {}
-  try { candidates.push(new URL('/contact-us', parsed.origin).href) } catch {}
 
   const MAX_BYTES = 512 * 1024
   const emailRe = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g
@@ -600,11 +599,22 @@ async function handleSearch(request, env, url) {
       limit: fetchLimit,
     })
   } catch (err) {
-    return json({ error: 'search_failed', message: String(err?.message || err).slice(0, 200) }, 502)
+    const detail = String(err?.message || err)
+    if (/\b429\b|quota|RESOURCE_EXHAUSTED/i.test(detail)) {
+      return json(
+        { error: 'quota_exceeded', message: 'La limite de recherches quotidienne est atteinte. Réessayez demain.' },
+        429,
+      )
+    }
+    return json({ error: 'search_failed', message: detail.slice(0, 200) }, 502)
   }
 
   // Enrich missing emails from the business website (published emails only).
-  const toEnrich = records.filter((r) => r.website && !r.email)
+  // Each site visit is 1 to 4 outgoing requests. Cloudflare limits the number
+  // of outgoing requests per search, so we cap the number of sites: a search
+  // with many category terms keeps its requests for Google Places itself.
+  const enrichSites = Math.max(0, Math.min(8, 14 - terms.length))
+  const toEnrich = records.filter((r) => r.website && !r.email).slice(0, enrichSites)
   if (toEnrich.length) {
     let i = 0
     const workers = Array.from({ length: Math.min(4, toEnrich.length) }, async () => {
@@ -894,16 +904,21 @@ function supabaseBase(env) {
 
 async function supabaseRest(env, path, options = {}) {
   const { url, key } = supabaseBase(env)
-  const res = await fetch(`${url}/rest/v1${path}`, {
-    ...options,
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-  })
-  const text = await res.text()
+  let res
+  try {
+    res = await fetch(`${url}/rest/v1${path}`, {
+      ...options,
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+    })
+  } catch {
+    return { ok: false, status: 502, data: { message: 'La base de données n’a pas pu être jointe.' } }
+  }
+  const text = await res.text().catch(() => '')
   let data = null
   try {
     data = text ? JSON.parse(text) : null
@@ -916,11 +931,15 @@ async function supabaseRest(env, path, options = {}) {
 async function userFromToken(env, token) {
   const { url, key } = supabaseBase(env)
   if (!url || !key || !token) return null
-  const res = await fetch(`${url}/auth/v1/user`, {
-    headers: { apikey: key, Authorization: `Bearer ${token}` },
-  })
-  if (!res.ok) return null
-  return res.json().catch(() => null)
+  try {
+    const res = await fetch(`${url}/auth/v1/user`, {
+      headers: { apikey: key, Authorization: `Bearer ${token}` },
+    })
+    if (!res.ok) return null
+    return await res.json().catch(() => null)
+  } catch {
+    return null
+  }
 }
 
 async function slickpayFetch(env, path, options = {}) {
@@ -1179,8 +1198,7 @@ async function serveAsset(request, env, url) {
   return withSecurityHeaders(await env.ASSETS.fetch(new Request(new URL('/', url), request)))
 }
 
-export default {
-  async fetch(request, env) {
+async function handleRequest(request, env) {
     const url = new URL(request.url)
 
     // The installer name contains a space, so browsers request it as %20.
@@ -1229,5 +1247,17 @@ export default {
     }
 
     return serveAsset(request, env, url)
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      return await handleRequest(request, env)
+    } catch (err) {
+      return json(
+        { error: 'server_error', message: 'Le serveur a rencontré un problème. Réessayez dans un instant.' },
+        502,
+      )
+    }
   },
 }

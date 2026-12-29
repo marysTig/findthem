@@ -278,7 +278,7 @@ export default function SearchPage() {
               <img src={logo} alt="AGENT FOX" />
             </span>
             <strong>Recherche en cours…</strong>
-            <p className="small muted">Nous interrogeons Google Maps pour trouver les entreprises. Cela peut prendre quelques secondes.</p>
+            <p className="small muted">Nous recherchons les entreprises qui correspondent à vos critères. Cela peut prendre quelques secondes.</p>
           </div>
         </div>
       ) : null}
