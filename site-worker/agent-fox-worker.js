@@ -391,6 +391,18 @@ function scoreLead(record, ctx = {}) {
 }
 
 // ─── server-side search (Google Places in the worker, credits in SQL) ───────
+// Stable number for a user + search, used to shift the candidate list so two
+// users do not receive the same subset of results.
+function poolOffset(userId, label) {
+  const text = `${userId}:${label}`
+  let h = 2166136261
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
 function placeComponent(place, type) {
   const hit = (place.addressComponents || []).find((c) => (c.types || []).includes(type))
   return hit?.longText || hit?.shortText || null
@@ -555,8 +567,9 @@ async function handleSearch(request, env, url) {
   if (wantsAdvanced && !['growth', 'pro'].includes(profile.plan)) {
     return json({ error: 'plan_required', message: 'Les filtres avancés font partie du plan Growth. Passez au plan Growth pour les débloquer.' }, 403)
   }
-  // With filters on, read more candidates so enough matching leads remain.
-  const fetchLimit = Math.min(maxKeep * (wantsAdvanced ? 3 : 1), 200)
+  // Read more candidates than needed: each user then gets a different part of
+  // the same candidate pool, and filters still leave enough matching leads.
+  const fetchLimit = Math.min(maxKeep * (wantsAdvanced ? 3 : 2), 200)
 
   let records
   try {
@@ -632,7 +645,12 @@ async function handleSearch(request, env, url) {
     rows = rows.filter((r) => (filters.hasEmail === 'yes' ? Boolean(r.email) : !r.email))
   }
   if (minScore > 0) rows = rows.filter((r) => Number(r.quality_score || 0) >= minScore)
-  rows = rows.slice(0, maxKeep)
+
+  // Shift the list with the user id: a different user gets a different subset.
+  if (rows.length > maxKeep) {
+    const offset = poolOffset(user.id, label) % rows.length
+    rows = rows.slice(offset).concat(rows.slice(0, offset)).slice(0, maxKeep)
+  }
 
   const note = rows.length
     ? `Données réelles. ${rows.length} fiche(s) d’entreprise trouvée(s) pour « ${placeLabel} ».`
