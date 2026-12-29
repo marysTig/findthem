@@ -321,7 +321,7 @@ export default function SearchPage() {
           </div>
 
           <div className="field">
-            <span className="field-label">Villes <span className="muted">(sélectionnez-en une ou plusieurs{activeCountry ? ` — ${activeCountry.name}` : ''})</span></span>
+            <span className="field-label">Villes <span className="muted">(facultatif — sélectionnez-en une ou plusieurs{activeCountry ? ` — ${activeCountry.name}` : ''})</span></span>
             <div className="chips">
               {!activeCountry ? <p className="small muted">Choisissez un pays pour voir ses villes.</p> : null}
               {cityOptions.map((c) => (
@@ -334,7 +334,7 @@ export default function SearchPage() {
                   {c.city}
                 </button>
               ))}
-              {activeCountry && cityOptions.length === 0 ? <p className="small muted">Aucune ville dans cette région — effacez le filtre de région.</p> : null}
+              {activeCountry && cityOptions.length === 0 ? <p className="small muted">Aucune ville listée dans cette région — la recherche utilisera toute la région.</p> : null}
             </div>
           </div>
 

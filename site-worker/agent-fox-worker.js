@@ -326,6 +326,24 @@ function normalizeScore(v) {
     .trim()
 }
 
+// Compares a region returned by Google with the region chosen in the form:
+// "Algiers" matches "Algiers Province", "Wilaya d'Alger", etc.
+function regionKey(v) {
+  return normalizeScore(v)
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\b(province|wilaya|governorate|region|state|prefecture|department|district|emirate|oblast|krai|republic|autonomous|municipality|county)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function regionMatches(recordRegion, wantedRegion) {
+  if (!recordRegion || !wantedRegion) return true
+  const x = regionKey(recordRegion)
+  const y = regionKey(wantedRegion)
+  if (!x || !y) return true
+  return x === y || x.includes(y) || y.includes(x)
+}
+
 function daysSince(iso) {
   const then = new Date(iso).getTime()
   if (Number.isNaN(then)) return null
@@ -353,7 +371,7 @@ function scoreLead(record, ctx = {}) {
       : 'La catégorie de la fiche ne correspond pas aux catégories demandées.',
   )
   const cityOk = !ctx.city || normalizeScore(record.city) === normalizeScore(ctx.city)
-  const regionOk = !ctx.region || !record.region || normalizeScore(record.region) === normalizeScore(ctx.region)
+  const regionOk = regionMatches(record.region, ctx.region)
   const countryOk = !ctx.country || normalizeScore(record.country) === normalizeScore(ctx.country)
   const locMatch = cityOk && regionOk && countryOk
   add(
