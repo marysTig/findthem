@@ -1,7 +1,7 @@
 {
   "name": "findthem",
   "productName": "AGENT FOX",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "type": "module",
   "description": "AGENT FOX — desktop B2B prospecting: discover, qualify, organize and export business leads.",
@@ -21,7 +21,10 @@
     "build:mac": "npm run build && electron-builder --mac dmg",
     "download-page": "bun run scripts/serve-downloads.js",
     "site:build": "node scripts/build-site-dist.mjs",
-    "site:upload": "bun run scripts/upload-installer.mjs"
+    "site:upload": "bun run scripts/upload-installer.mjs",
+    "test": "node scripts/test-scoring.mjs",
+    "test:affiliate": "node scripts/test-affiliate-e2e.mjs",
+    "build:official": "node scripts/build-official-site.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

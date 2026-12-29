@@ -1,7 +1,7 @@
 # AGENT FOX — Fonctionnement complet
 
-**Version :** 1.0.5  
-**Date :** 28 décembre 2026  
+**Version :** 1.0.6  
+**Date :** 29 décembre 2026  
 **Produit :** AGENT FOX — plateforme de prospection B2B et marketing d'affiliation (marché algérien)  
 **Site :** https://agent-fox-web-tw41ao.freebuff.site/
 
@@ -335,7 +335,7 @@ Toutes les lignes appartenant à un utilisateur sont filtrées par `user_id` dan
 - Les clés API (Google Places, SlickPay, Supabase service role) restent côté serveur.
 - Le navigateur ne voit jamais la clé SlickPay.
 - Origine vérifiée (`sameOrigin`) pour les endpoints sensibles.
-- RLS activée sur toutes les tables : chaque utilisateur ne voit que ses propres lignes. La table inutilisée `cars` est fermée (RLS sans règle, droits retirés à `anon` et `authenticated`).
+- RLS activée sur toutes les tables : chaque utilisateur ne voit que ses propres lignes. La table inutilisée `cars` a été supprimée.
 
 ### 14.2 Variables d'environnement principales
 
@@ -361,7 +361,7 @@ Desktop : `GOOGLE_PLACES_API_KEY` (facultatif) ou la clé enregistrée dans les 
 ## 15. Applications desktop et web
 
 - **Web** : site public, aperçu du tableau de bord à la racine, actions demandent la connexion.
-- **Desktop** : application Electron (Windows/macOS), version actuelle 1.0.5, avec mises à jour automatiques signées (clé Ed25519).
+- **Desktop** : application Electron (Windows/macOS), version actuelle 1.0.6, avec mises à jour automatiques signées (clé Ed25519).
 - L'installateur Windows est servi depuis le bucket R2 du site avec support des plages (téléchargement reprenable). Le fichier `/downloads/version.json` est signé avec la clé de mise à jour.
 
 ---
@@ -378,4 +378,4 @@ Desktop : `GOOGLE_PLACES_API_KEY` (facultatif) ou la clé enregistrée dans les 
 
 ---
 
-*Document généré pour AGENT FOX v1.0.5 — 28 décembre 2026.*
+*Document généré pour AGENT FOX v1.0.6 — 29 décembre 2026.*

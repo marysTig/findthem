@@ -37,7 +37,7 @@ Variables publiques dans `.env` : `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABL
 ## Déploiement
 
 ```bash
-node scripts/build-official-site.mjs   # construit web-dist/ et /downloads/version.json (signé)
+npm run build:official   # construit web-dist/ et /downloads/version.json (signé)
 ```
 
 Le déploiement envoie `web-dist/` et le worker avec le manifeste `site.deploy.web.json`.
@@ -96,10 +96,11 @@ collectés sont publics uniquement ; aucune donnée n'est inventée.
 
 ## Tests
 
-- `scripts/test-scoring.mjs` — score de qualité des leads.
-- `scripts/test-affiliate-e2e.mjs` — parcours commande affiliate.
+- `npm test` — score de qualité des leads (`scripts/test-scoring.mjs`).
+- `npm run test:affiliate` — parcours commande affiliate (`scripts/test-affiliate-e2e.mjs`, crée puis supprime ses comptes de test).
 
 ## Documentation
 
 - [`AGENT_FOX_FONCTIONNEMENT.md`](AGENT_FOX_FONCTIONNEMENT.md) — fonctionnement complet du produit.
 - [`SUPABASE.md`](SUPABASE.md) — accès direct à Supabase et limites connues.
+- [`DESKTOP.md`](DESKTOP.md) — application desktop, build, mise à jour et publication de l'installateur.

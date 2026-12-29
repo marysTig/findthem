@@ -31,7 +31,7 @@ jobs:
         run: cd release && sha256sum *.exe > SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: FindThem-Windows
+          name: AGENT-FOX-Windows
           path: |
             release/*.exe
             release/SHA256SUMS.txt
@@ -61,7 +61,7 @@ jobs:
         run: cd release && shasum -a 256 *.dmg >> SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: FindThem-macOS
+          name: AGENT-FOX-macOS
           path: |
             release/*.dmg
             release/SHA256SUMS.txt
